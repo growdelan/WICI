@@ -11,7 +11,7 @@ window.WiciAssistantTools = (() => {
   define('get_map_context', 'Odczytaj rzeczywisty widok, zaznaczone miasto i dzielnicę, region, warstwy i wybrany obiekt WICI.');
   define('discover_wici', 'Sprawdź, co WICI udostępnia teraz. Zwraca widoki, warstwy, powiązane narzędzia i informacje o źródłach. Pomiń query, aby przejrzeć katalog.',
     {query: phrase('Opcjonalna nazwa warstwy, źródła lub funkcji')});
-  define('inspect_layer', 'Odczytaj aktualny stan, dane widoczne w panelu i dostępne opcje warstwy. Jeśli lista jest długa, filtruj opcje po nazwie lub wartości.',
+  define('inspect_layer', 'Odczytaj rodzaj danych, zasięg, miary do porównań, aktualne odczyty, opcje i działania warstwy. Jeśli lista jest długa, filtruj opcje po nazwie lub wartości.',
     {id: phrase('Identyfikator warstwy z discover_wici'), query: phrase('Szukany tekst, np. numer linii autobusowej'),
       option_offset: {type: 'integer', minimum: 0, maximum: 2147483647, description: 'Dla kolejnej strony opcji przekaż next_option_offset i zachowaj query.'}}, ['id']);
   define('set_layer_option', 'Ustaw opcję poznaną przez inspect_layer, np. miasto, linię lub godzinę. Przy zmianie miasta ponownie odczytaj listę linii.',
@@ -42,6 +42,7 @@ window.WiciAssistantTools = (() => {
   define('list_comparison_data', 'Odkryj zbiory WICI do porównania województw, ich dostępność, miary, operacje i jednostki progów.');
   define('compare_provinces', 'Porównaj województwa w całym kraju dla miary z list_comparison_data. Opcjonalny próg dotyczy pojedynczych obserwacji przed agregacją. Zwraca wyniki, remisy i liczbę próbek.',
     {dataset: phrase('Identyfikator zbioru z katalogu'), metric: phrase('Identyfikator miary lub records'),
+      date: phrase('Dzień YYYY-MM-DD dla zbiorów z archive_dates, domyślnie dziś'), hours: integer(24, 48),
       operation: choice('count', 'max', 'min', 'mean'), order: choice('asc', 'desc'),
       display: choice('none', 'leader', 'map'), condition: choice('gt', 'gte', 'lt', 'lte'),
       threshold: {type:'number', description:'Wartość w jednostce miary. Wymaga condition.'}},
@@ -82,14 +83,41 @@ window.WiciAssistantTools = (() => {
     if (dialog && Object.hasOwn(modalExits, dialog.id)) window.document.getElementById(modalExits[dialog.id]).click();
   }
 
+  async function layerCapabilities(layers, details) {
+    if (!layers.length) return;
+    let datasets;
+    try {
+      ({datasets} = await window.WiciAssistantMapHost.api('/comparisons/datasets'));
+      if (!Array.isArray(datasets) || !datasets.every(dataset => Array.isArray(dataset?.layers))) {
+        throw Error('Niepełny katalog porównań.');
+      }
+    } catch {
+      for (const layer of layers) layer.comparison_status = 'Nie udało się odczytać katalogu porównań.';
+      return;
+    }
+    for (const layer of layers) {
+      const linked = datasets.filter(dataset => dataset.layers.includes(layer.id));
+      layer.datasets = details ? linked : linked.map(dataset => dataset.dataset);
+      if (linked.some(dataset => dataset.available)) layer.operations.push('compare_provinces');
+    }
+  }
+
   async function execute(name, args, isActive = () => true) {
     const tool = functions.find(item => item.name === name);
     if (!tool) throw new Error('WICI nie obsługuje tego polecenia.');
     validate(tool.parameters, args);
     const map = window.WiciAssistantMap, flights = window.WiciAssistantFlights;
     const catalog = window.WiciAssistantCatalog;
-    if (name === 'discover_wici') return catalog.discover(args);
-    if (name === 'inspect_layer') return catalog.inspectLayer(args);
+    if (name === 'discover_wici') {
+      const result = catalog.discover(args);
+      await layerCapabilities(result.layers, false);
+      return result;
+    }
+    if (name === 'inspect_layer') {
+      const layer = catalog.inspectLayer(args);
+      await layerCapabilities([layer], true);
+      return layer;
+    }
     if (name === 'list_comparison_data') return window.WiciAssistantMapHost.api('/comparisons/datasets');
     if (name === 'compare_provinces') {
       const {display, ...query} = args;
@@ -107,15 +135,15 @@ window.WiciAssistantTools = (() => {
       return {...result, shown:true, display};
     }
     if (name === 'set_layer_option' || name === 'run_layer_action') {
-      const result = await (name === 'set_layer_option' ? catalog.selectOption(args, isActive) : catalog.runAction(args, isActive));
-      if (isActive()) leaveMapDialog();
-      return result;
+      if (!isActive()) throw new Error('Rozmowa została zakończona.');
+      if (!catalog.hasOpenDialog(args.id)) leaveMapDialog();
+      return name === 'set_layer_option' ? catalog.selectOption(args, isActive) : catalog.runAction(args, isActive);
     }
     if (name === 'get_map_context') return {...map.context(),
       flight: {...flights.context(), enabled: !!window.document?.getElementById('aircraft-enabled')?.checked},
       dialog: window.document?.querySelector('dialog[open]')?.id || null};
     if (name === 'set_layer') {
-      if (['aircraft', 'aircraft-enabled'].includes(args.layer)) {
+      if (args.layer === 'aircraft' || catalog.resolveLayerId(map.layerId(args.layer) || args.layer) === 'aircraft-enabled') {
         leaveMapDialog();
         await map.execute('open_view', {view: 'situation'});
         if (!isActive()) throw new Error('Rozmowa została zakończona.');

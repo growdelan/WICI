@@ -227,6 +227,7 @@ window.WiciAssistantMap = (() => {
       province: region || null, province_name: app.geometries.get(region)?.properties?.name || null,
       analysis_time: time ? {mode: time.mode, from: time.filter_range?.from || null, to: time.filter_range?.to || null, cursor_at: analysis.cursorAt || null} : null,
       layers: Object.keys(layers).filter(key => document.getElementById(layers[key])?.checked),
+      publication_day: document.getElementById('selected-day')?.value || null,
       active_layers: offeredLayers.filter(layer => layer.enabled).map(({id, name}) => ({id, name})),
       selected_object: allowed(selection) ? {ref: selection.ref, label: selection.label, type: selection.type} : null};
   }
@@ -279,6 +280,12 @@ window.WiciAssistantMap = (() => {
         if (result.ranking.some(row => row.value === null)) scale.append(' · szary — brak danych');
       }
       info.textContent = result.source + ' · ' + new Date(result.as_of).toLocaleString('pl-PL', {timeZone:'Europe/Warsaw'});
+      if (result.valid_at) info.append(' · prognoza na ' + new Date(result.valid_at).toLocaleString('pl-PL', {timeZone:'Europe/Warsaw'}));
+      if (result.date) info.append(' · dzień publikacji ' + result.date);
+      if (result.window_start && result.window_end) {
+        const formatDate = value => new Date(value).toLocaleString('pl-PL', {timeZone:'Europe/Warsaw'});
+        info.append(' · okres ' + formatDate(result.window_start) + ' – ' + formatDate(result.window_end));
+      }
       const gaps = [];
       if (result.missing_values) gaps.push('brak pomiaru dla ' + result.missing_values + ' rekordów');
       if (result.unmapped) gaps.push('rekordy poza podziałem wojewódzkim (' + result.unmapped + ')');

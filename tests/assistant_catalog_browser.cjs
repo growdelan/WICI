@@ -17,7 +17,7 @@ test('catalog reads the real layer panel, observes configuration and uses native
     const aircraft = page.locator('#aircraft-enabled');
     assert.equal(await aircraft.isChecked(), false);
     const airTools = await run('discover', {query:'samoloty'});
-    assert.deepEqual(airTools.layers, []);
+    assert.ok(airTools.layers.some(layer => layer.id === 'aircraft-enabled' && layer.operations.includes('list_flights')));
     assert.deepEqual(airTools.tools.map(tool => tool.id).sort(), ['compare_provinces', 'list_flights']);
     assert.match(airTools.tools.find(tool => tool.id === 'list_flights').name, /rejsy linii pasażerskich/);
     assert.equal(airTools.tools.find(tool => tool.id === 'list_flights').available, await aircraft.isEnabled());
@@ -25,10 +25,22 @@ test('catalog reads the real layer panel, observes configuration and uses native
     for (const id of ['s2-enabled', 's5p-enabled', 'imagery-enabled', 'radar-enabled', 'osm-enabled']) {
       assert.ok(ids.includes(id), id);
     }
-    for (const id of ['s2-quality', 'quality-enabled', 'aircraft-enabled', 'ukraine-enabled', 'ships-enabled']) {
-      assert.ok(!ids.includes(id), id);
-      await assert.rejects(run('inspectLayer', {id}), /Nie znaleziono/);
+    const declared = await page.locator('#layer-panel [data-wici-layer][id]').evaluateAll(nodes => nodes.map(n => n.id));
+    assert.deepEqual(ids, declared);
+    for (const layer of all.layers) assert.ok(layer.kind && layer.area && layer.fields && layer.operations.length, layer.id);
+    assert.ok(!ids.includes('s2-quality'));
+    for (const id of ['quality-enabled', 'aircraft-enabled', 'ukraine-enabled', 'ships-enabled']) {
+      const item = await run('inspectLayer', {id});
+      assert.ok(ids.includes(id) && item.description && !item.operations.includes('set_layer'), id);
+      assert.deepEqual(item.controls, []);
+      await assert.rejects(page.evaluate(id => window.WiciAssistantCatalog.setLayer({id, enabled:true}), id));
     }
+    const sea = await run('inspectLayer', {id:'ships-enabled'});
+    assert.deepEqual(sea.actions.map(action => action.id), ['ships-baltic']);
+    const forecast = await run('inspectLayer', {id:'weather-wind'});
+    assert.ok(forecast.operations.includes('compare_provinces'));
+    assert.ok(forecast.datasets.find(set => set.dataset === 'forecast').metrics.some(metric => metric.unit === 'km/h'));
+    assert.deepEqual((await run('inspectLayer', {id:'radar-enabled'})).datasets, []);
     assert.equal((await run('discover', {query: 'źródła IMGW'})).sources[0].name.includes('IMGW'), true);
     const radar = (await run('discover', {query: 'radar opadów'})).layers[0];
     assert.equal(radar.id, 'radar-enabled');
@@ -41,11 +53,15 @@ test('catalog reads the real layer panel, observes configuration and uses native
     await assert.rejects(run('selectOption', {id: radar.id, control: 'radar-opacity', value: '42'}), /krok/);
     await run('setLayer', {id: radar.id, enabled: false});
 
+    await page.evaluate(() => window.WiciAssistantTools.execute('show_place', {place:'Warszawa'}));
     await run('setLayer', {id: 's2-enabled', enabled: true});
     await page.waitForFunction(() => /DEMO|syntetycz/i.test(document.querySelector('#s2-status').textContent));
     const satellite = await run('inspectLayer', {id: 's2-enabled'});
     assert.match(satellite.status, /DEMO|syntetycz/i);
     assert.ok(satellite.description && satellite.controls.some(field => field.type === 'select'));
+    await run('selectOption', {id:satellite.id, control:'s2-full-only', value:'false'});
+    assert.equal(await page.locator('#s2-full-only').isChecked(), false);
+    await run('selectOption', {id:satellite.id, control:'s2-full-only', value:'true'});
     const center = satellite.actions.find(action => action.id === 's2-center');
     assert.ok(center.available);
     await assert.rejects(run('runAction', {id: 'radar-enabled', action: center.id}), /Nie znaleziono/);
@@ -53,7 +69,9 @@ test('catalog reads the real layer panel, observes configuration and uses native
     assert.ok(action.started && action.action === 's2-center');
     assert.match(await page.locator('#s2-point').textContent(), /Punkt:.*°N.*°E/);
     await run('runAction', {id: satellite.id, action: 's2-search'});
-    await page.waitForFunction(() => document.getElementById('s2-before').options.length > 1);
+    await page.waitForFunction(() => document.getElementById('s2-before').options.length > 1, null, {timeout: 15000}).catch(async cause => {
+      throw new Error(await page.locator('#s2-status').textContent(), {cause});
+    });
     const refreshed = await run('inspectLayer', {id: satellite.id});
     assert.ok(refreshed.controls.find(field => field.id === 's2-before').option_count > 1);
     assert.ok(refreshed.readouts.some(item => item.id === 's2-before-status' && item.text));
@@ -71,6 +89,16 @@ test('catalog reads the real layer panel, observes configuration and uses native
     await run('selectOption', {id: 'weather-wind', control: 'weather-mode', value: 'Prognoza · Open-Meteo'});
     assert.equal(await page.locator('#weather-mode').inputValue(), 'forecast');
     await assert.rejects(run('selectOption', {id:'weather-wind', control:'assistant-key', value:'unused'}), /Nie znaleziono/);
+    assert.ok((await run('runAction', {id:sea.id, action:'ships-baltic'})).started);
+    assert.equal(await page.locator('#ships-enabled').isChecked(), false);
+    const meteor = await run('inspectLayer', {id:'meteor-night-open'});
+    await run('runAction', {id:meteor.id, action:meteor.actions[0].id});
+    await page.waitForSelector('#meteor-night-dialog[open]');
+    const scene = await run('inspectLayer', {id:meteor.id});
+    assert.equal(scene.dialog, 'meteor-night-dialog');
+    assert.ok(scene.controls.some(control => control.id === 'meteor-night-speed'));
+    await run('runAction', {id:meteor.id, action:'meteor-night-close'});
+    assert.equal(await page.locator('#meteor-night-dialog[open]').count(), 0);
     assert.deepEqual(env.errors, []);
     assert.deepEqual(env.external, []);
   } finally {await env.close();}
@@ -84,6 +112,8 @@ test('runtime discovery picks up new registered layers and changing option lists
       const scope = document.createElement('section'), label = document.createElement('label');
       const checkbox = document.createElement('input');
       checkbox.type = 'checkbox'; checkbox.id = 'fixture-water-map';
+      Object.assign(checkbox.dataset, {wiciLayer:'Jeziora', layerKind:'stacje', layerArea:'Mazury',
+        layerFields:'Temperatura wody na stacjach (°C)'});
       label.append(checkbox, ' Temperatura jezior');
       const select = document.createElement('select');
       select.id = 'fixture-lake-filter'; select.setAttribute('aria-label', 'Jezioro');
@@ -91,10 +121,17 @@ test('runtime discovery picks up new registered layers and changing option lists
       select.addEventListener('change', () => { scope.dataset.currentLake = select.value; });
       checkbox.addEventListener('change', () => { scope.dataset.draw = String(checkbox.checked); });
       scope.append(label, select); body.append(scope);
-      const row = document.createElement('div'); row.dataset.layer = checkbox.id;
-      document.querySelector('#layer-progress').append(row);
+
     });
+    await page.route('**/api/comparisons/datasets', route => route.fulfill({json:{datasets:[
+      {dataset:'lake_temperatures', layers:['fixture-water-map'], available:true,
+        metrics:[{metric:'temperature', unit:'°C', operations:['mean']}]},
+    ]}}));
+    const details = await page.evaluate(() => window.WiciAssistantTools.execute('inspect_layer', {id:'fixture-water-map'}));
+    assert.ok(details.operations.includes('compare_provinces'));
+    assert.equal(details.datasets[0].metrics[0].unit, '°C');
     const result = await page.evaluate(() => window.WiciAssistantCatalog.discover({query:'temperatura jezior'}));
+    assert.equal(result.layers[0].fields, 'Temperatura wody na stacjach (°C)');
     assert.deepEqual(result.layers.map(item => item.id), ['fixture-water-map']);
     await page.evaluate(() => window.WiciAssistantCatalog.setLayer({id:'Temperatura jezior', enabled:true}));
     const select = page.locator('#fixture-lake-filter');

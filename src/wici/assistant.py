@@ -33,6 +33,8 @@ INSTRUCTIONS = (
     'Przy remisie podaj wszystkich liderów, a przy braku aktualnych danych wyjaśnij brak wyniku. '
     'Kolizje nazw i niepewne dopasowania wyjaśnij pytaniem. Nie zgaduj współrzędnych. '
     'Odkrywaj dostępne funkcje przez discover_wici, warstwy przez inspect_layer, obiekty przez search_objects. '
+    'W inspect_layer sprawdzaj pola, zasięg, działania i dostępne zbiory. Stan kontrolek i opcje mogą się zmienić '
+    'po włączeniu warstwy. Wybieraj działania z jej opisu. Liczby na mapę bierz z zadeklarowanych miar. '
     'Zawężaj zapytania lub korzystaj z kolejnych stron. Dla pasażerskich rejsów używaj list_flights '
     'i wyłącznie uzyskanych identyfikatorów. Zbieranie historii uruchom tylko na wyraźne polecenie. '
     'Odczytaj aktualny stan, ukończ wszystkie żądane działania i dopiero potem podaj wynik. '

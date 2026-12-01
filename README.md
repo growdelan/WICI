@@ -149,7 +149,9 @@ Przykładowe polecenia w jednej rozmowie
 
 - „Przybliż Wałbrzych”, a potem „znajdź tam dzielnicę Podzamcze”. WICI zapamięta miasto, przybliży punkt dzielnicy i podpisze go na mapie. W zwykłym trybie pobiera wyniki z Państwowego Rejestru Nazw Geograficznych GUGiK. Ponowne zapytanie może wykorzystać wynik z ostatnich 10 minut. „Sprawdź jeszcze raz w aktualnym rejestrze” wymusza odczyt. Przy niedostępności GUGiK aplikacja podaje źródło zastępcze i korzysta z lokalnej kopii. [Źródło i zakres rejestru](THIRD_PARTY_NOTICES.md#wyszukiwanie-miejscowości-i-części-miast)
 - „Pokaż ulicę Kasztelańską w Wałbrzychu”, a potem „pokaż tam Forteczną 16”. WICI wyszukuje ulicę lub punkt adresowy w GUGiK i zaznacza go na mapie. Przy adresie sprawdza także numer budynku. [Wyszukiwanie adresów i ulic GUGiK](https://services.gugik.gov.pl/uug/opis.html)
-- „Porównaj na mapie województwa według średniej prędkości wiatru” albo „gdzie najwięcej stacji zmierzyło porywy powyżej 40 km/h?”. Asystent odczytuje katalog zbiorów i jednostek WICI, dobiera sposób liczenia i może pokolorować 16 województw lub przybliżyć lidera. Kolor szary oznacza brak pomiaru. W katalogu są obserwowane samoloty, pomiary pogody, stacje i ostrzeżenia hydrologiczne, wykaz stacji jakości powietrza oraz utrudnienia GDDKiA. Porównania stacyjne dotyczą dostępnych pomiarów w chwili odczytu.
+- „Porównaj na mapie województwa według średniej prędkości wiatru” albo „gdzie najwięcej stacji zmierzyło porywy powyżej 40 km/h?”. Asystent odczytuje katalog zbiorów i jednostek WICI, dobiera sposób liczenia i może pokolorować 16 województw lub przybliżyć lidera. Kolor szary oznacza brak pomiaru. Katalog podaje dostępne zbiory, źródła, jednostki, okresy obserwacji i działania dla uruchomionej konfiguracji. Porównania stacyjne dotyczą dostępnych pomiarów w chwili odczytu.
+- „Porównaj na mapie województwa według średniej prognozowanej prędkości wiatru w pierwszej godzinie prognozy Open-Meteo”, „gdzie w ostatnich 48 godzinach FIRMS wykrył najwięcej anomalii cieplnych?” lub „porównaj liczbę stacji kolejowych w rozkładzie”. WICI przypisuje obserwacje do województw i pokazuje czas odczytu. Dla źródła wyłączonego, nieaktualnego lub z uciętym wynikiem podaje przyczynę braku rankingu.
+- „Otwórz noc meteorów w 3D”, a potem „jak mogę sterować odtwarzaniem?”. Asystent odczytuje dostępne działania z otwartej sceny.
 - „Pokaż województwo, nad którym jest najwięcej samolotów”. WICI porównuje pozycje z jednego krajowego odczytu adsb.fi według granic PRG i przybliża województwo z najwyższą liczbą obserwacji. Przy remisie podaje wszystkie prowadzące województwa.
 - „Pokaż Nową Wieś w gminie Czaplinek”. WICI zawęża wyszukiwanie do gminy w całym rejestrze. Gdy kilka miejsc ma tę samą nazwę, asystent może zapytać o miasto lub gminę.
 - „Jakie warstwy są dostępne?”, „włącz radar opadów”, „ustaw jego widoczność na 40 procent”. Asystent odczytuje nazwy, dostępność, ustawienia i działania z panelu warstw. Może wyszukać opcję w bieżącej liście, np. linię autobusową po wybraniu miasta. Pytanie „co WICI ma dla Wisły?” przeszukuje katalog Analizy, a „pokaż kolejne wyniki” pobiera następną stronę.
@@ -165,6 +167,24 @@ api_key = "TWÓJ_KLUCZ_API_OPENAI"
 ```
 
 Rozmowa wymaga internetu. WICI wysyła nagranie polecenia do OpenAI, gdzie model `gpt-transcribe` rozpoznaje słowa. Domyślny model sterujący `gpt-6.1-terra` otrzymuje tekst rozmowy, kontekst mapy i wyniki narzędzi przez Responses API. Projekt API musi mieć dostęp do obu modeli. Tryb demonstracyjny działa offline. [Rozpoznawanie nagrań](https://developers.openai.com/api/docs/guides/speech-to-text) · [GPT-6.1 Terra](https://developers.openai.com/api/docs/models/gpt-6.1-terra)
+
+### Dodanie warstwy widocznej dla asystenta
+
+W panelu `#layer-panel` oznacz główną kontrolkę warstwy atrybutem `data-wici-layer`. Podaj rodzaj danych, zasięg i znaczenie pól. Panel i asystent korzystają z tej samej deklaracji. Przykład warstwy pomiarowej:
+
+```html
+<section>
+  <label><input id="lake-stations" type="checkbox" data-wici-layer="Jeziora"
+    data-layer-kind="stacje pomiarowe" data-layer-area="Mazury"
+    data-layer-fields="Temperatura wody na stacjach (°C), czas pomiaru"> Temperatura jezior</label>
+  <label>Stacja <select id="lake-station"></select></label>
+  <button type="button" id="lake-focus" data-assistant-action>Pokaż wybraną stację</button>
+</section>
+```
+
+Asystent korzysta z tych samych zdarzeń co użytkownik. Odczytuje listę stacji po jej wypełnieniu przez moduł, respektuje stan kontrolek i widzi warstwę także po dodaniu jej do działającej strony. Umieść kontrolki w sekcji warstwy lub wewnątrz `data-layer-scope`. Przyciski wywoływane przez asystenta oznacz `data-assistant-action`. Warstwy z własnym odtwarzaczem mogą wskazać dialog przez `aria-controls`. Tryby `action`, `summary` i `specialist` pokazują działania i odczyty udostępnione dla danego widoku.
+
+Jeśli źródło ma rekordy do porównań wojewódzkich, dodaj definicję `Dataset` w `src/wici/province_comparisons.py`. Pole `layers` wiąże zbiór z identyfikatorami kontrolek. Definicja określa odczyt danych, lokalizację oraz miary z jednostkami. Liczenie, średnia, minimum, maksimum, filtry progowe i prezentacja wyniku na mapie są wspólne. Warstwa udostępniająca same kafle może od razu zgłosić wybór daty, widoczność i odtwarzanie. Porównanie ilościowe jej pikseli wymaga udostępnienia miary przez moduł.
 
 ## Konfiguracja i klucze API
 

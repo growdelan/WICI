@@ -19,7 +19,11 @@ window.WiciUkraine = (() => {
   const date = value => { const t = Date.parse(value); return Number.isFinite(t) ? new Intl.DateTimeFormat('pl-PL',{timeZone:'Europe/Warsaw',dateStyle:'short',timeStyle:'medium'}).format(new Date(t)) : 'Nie podano'; };
   const age = value => { const t = Date.parse(value); return Number.isFinite(t) ? Date.now() - t : Infinity; };
   const stale = feed => !feed || feed.stale || feed.status === 'error' || age(feed.fetched_at) > MAX_SNAPSHOT_AGE || age(feed.fetched_at) < -60000;
-  function status(text, warning = false) { $('status').textContent = text; $('status').classList.toggle('notice', warning); }
+  function status(text, warning = false, civilSummary = '') {
+    $('status').dataset.layerSummary = civilSummary;
+    $('status').textContent = text;
+    $('status').classList.toggle('notice', warning);
+  }
   function legends(enabled) { for(const id of ['legend','map-legend','map-label'])$(id).hidden = !enabled; }
   function sourceLink() { const a = node('a','NEPTUN · źródło danych'); a.href = SOURCE; a.target = '_blank'; a.rel = 'noopener noreferrer'; return a; }
   function field(parent, label, value) { if(value != null && value !== '')parent.append(node('p',`${label}: ${value}`)); }
@@ -199,6 +203,7 @@ window.WiciUkraine = (() => {
     const parts = [oldAlerts ? 'Alarmy: odczyt nieaktualny; szare obszary nie potwierdzają bieżącego stanu.' : `Obszary alarmów: ${alerts?.items?.length || 0}.`,
       `Odczyt alarmów: ${date(alerts?.fetched_at)}.`, oldThreats ? 'Doniesienia: odczyt nieaktualny, punkty ukryte.' : `Punkty doniesień: ${threatLayers.size}.`,
       `Odczyt doniesień: ${date(threats?.fetched_at)}.`];
+    const civilSummary = parts.slice(0, 2).join(' ');
     if(unmapped)parts.push(`Alarmy bez geometrii: ${unmapped}.`);
     if(hiddenPoints)parts.push(`Doniesienia bez punktu: ${hiddenPoints}; szczegóły na liście.`);
     for(const feed of [alerts,threats])if(feed?.invalid_count)parts.push(`Pominięte nieprawidłowe rekordy: ${feed.invalid_count}.`);
@@ -207,7 +212,7 @@ window.WiciUkraine = (() => {
     if(geometryError)parts.push(geometryError);
     if(snapshot.message)parts.push(snapshot.message);
     parts.push('Brak oznaczeń nie oznacza braku zagrożenia.');
-    status(parts.join(' '),oldAlerts || oldThreats || Boolean(geometryError) || snapshot.status !== 'ready');
+    status(parts.join(' '),oldAlerts || oldThreats || Boolean(geometryError) || snapshot.status !== 'ready', civilSummary);
   }
   function schedule() {
     if(poll !== null)clearTimeout(poll); poll = null;
