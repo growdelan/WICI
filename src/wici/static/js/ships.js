@@ -142,16 +142,20 @@ window.WiciShips = (() => {
   // Use native controls so the map, the panel and saved preferences all see the same change.
   async function setCivilianEnabled(enabled) {
     const toggle = $('enabled'), filter = $('civilian');
-    if (enabled && !filter.checked) filter.click();
+    if (enabled && !toggle.checked && !filter.checked) {
+      throw Error('Pełny widok AIS włącza się ręcznie w panelu Bałtyk. Głosowo dostępny jest widok statków cywilnych. Warstwa i filtr zachowały swoje ustawienia.');
+    }
     if (toggle.checked !== enabled) toggle.click();
     if (enabled) {
       await latestRead;
-      if (!toggle.checked || !filter.checked) throw Error('Ustawienia warstwy statków zostały zmienione.');
+      if (!toggle.checked) throw Error('Ustawienia warstwy statków zostały zmienione.');
     }
+    const source = {source_status: enabled ? (data?.status || (shown() ? 'connecting' : 'paused')) : 'off',
+      civilian_only: filter.checked, stale: Boolean(data?.stale)};
+    if (!filter.checked) return source;
     const bounds = map.getBounds();
     const inView = [...markers.values()].filter(marker => bounds.contains(marker.getLatLng()));
-    return {source_status: enabled ? (data?.status || (shown() ? 'connecting' : 'paused')) : 'off',
-      mapped_count: markers.size, in_view_count: inView.length, stale: Boolean(data?.stale)};
+    return {...source, mapped_count: markers.size, in_view_count: inView.length};
   }
   function init(options){
     if(map||!options.map)return;

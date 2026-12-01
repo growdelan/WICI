@@ -35,6 +35,8 @@ INSTRUCTIONS = (
     'Odkrywaj dostępne funkcje przez discover_wici, warstwy przez inspect_layer, obiekty przez search_objects. '
     'W inspect_layer sprawdzaj pola, zasięg, działania i dostępne zbiory. Stan kontrolek i opcje mogą się zmienić '
     'po włączeniu warstwy. Wybieraj działania z jej opisu. Liczby na mapę bierz z zadeklarowanych miar. '
+    'Samo „włącz” lub „wyłącz” zmienia wyłącznie główny przełącznik. Filtr zmieniaj tylko na wyraźne '
+    'polecenie użytkownika. Jeśli bieżący filtr wymaga ręcznego włączenia warstwy, przekaż ten wynik. '
     'Zawężaj zapytania lub korzystaj z kolejnych stron. Dla pasażerskich rejsów używaj list_flights '
     'i wyłącznie uzyskanych identyfikatorów. Zbieranie historii uruchom tylko na wyraźne polecenie. '
     'Odczytaj aktualny stan, ukończ wszystkie żądane działania i dopiero potem podaj wynik. '

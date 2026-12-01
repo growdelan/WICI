@@ -136,8 +136,9 @@ window.WiciAssistantCatalog = (() => {
     if (dialog) return Array.from(dialog.querySelectorAll(inputs)).filter(input =>
       input.hasAttribute('data-layer-option') && !input.closest('form') && isOffered(input, dialog))
       .map(input => ({input, name:label(input)}));
-    if (!entry.scope || entry.mode !== 'map') return [];
-    return Array.from(entry.scope.querySelectorAll(inputs)).filter(input =>
+    if (!entry.scope || !['map', 'summary'].includes(entry.mode)) return [];
+    const selector = entry.mode === 'map' ? inputs : 'input[type="checkbox"][data-assistant-check-only][id]';
+    return Array.from(entry.scope.querySelectorAll(selector)).filter(input =>
       inScope(input, entry)
       && !input.closest('form')).map(input => ({input, name: label(input)}));
   }
@@ -170,6 +171,7 @@ window.WiciAssistantCatalog = (() => {
         }))});
     } else if (type === 'checkbox') {
       result.value = String(input.checked);
+      if (input.hasAttribute('data-assistant-check-only')) result.allowed_values = ['true'];
     } else if (type === 'range' || type === 'number') {
       Object.assign(result, {min: input.min || '0', max: input.max || '100', step: input.step || '1'});
     } else if (type === 'date') {
@@ -256,6 +258,7 @@ window.WiciAssistantCatalog = (() => {
     if (!available(input)) throw Error('Ta kontrolka jest obecnie niedostępna.');
     let target = value;
     if (input.type === 'checkbox') {
+      if (input.hasAttribute('data-assistant-check-only') && value !== 'true') throw Error('Ta opcja udostępnia tylko zaznaczenie.');
       if (!['true','false'].includes(value)) throw Error('Podaj true lub false dla tej opcji.');
       if (String(input.checked) !== value) input.click();
       if (String(input.checked) !== value) throw Error('Nie udało się zmienić opcji.');

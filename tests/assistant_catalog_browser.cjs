@@ -37,7 +37,7 @@ test('catalog reads the real layer panel, observes configuration and uses native
     }
     const sea = await run('inspectLayer', {id:'ships-enabled'});
     assert.ok(sea.operations.includes('set_layer'));
-    assert.deepEqual(sea.controls, []);
+    assert.deepEqual(sea.controls.map(field => [field.id, field.allowed_values]), [['ships-civilian', ['true']]]);
     assert.equal(sea.available, false);
     await assert.rejects(run('setLayer', {id:sea.id, enabled:true}), /demonstracji/);
     assert.deepEqual(sea.actions.map(action => action.id), ['ships-baltic']);
@@ -194,6 +194,26 @@ test('adding AIS keeps the previous layers and camera and reports the first feed
     const camera = (await tool('get_map_context', {})).camera;
     const discovered = await tool('discover_wici', {query:'statków'});
     assert.ok(discovered.layers.some(layer => layer.id === 'ships-enabled' && layer.operations.includes('set_layer')));
+    const filter = page.locator('#ships-civilian'), checkbox = page.locator('#ships-enabled');
+    const preferences = () => page.evaluate(() => localStorage.getItem('wici.ui.checkboxes.v1'));
+    const initialPreferences = await preferences();
+    await assert.rejects(toggle(true), /Pełny widok AIS/);
+    assert.equal(await checkbox.isChecked(), false);
+    assert.equal(await filter.isChecked(), false);
+    assert.equal(await preferences(), initialPreferences);
+
+    // Repeating 'on' on a manually active view must not change its filter or its saved settings.
+    await checkbox.evaluate(el => el.click());
+    const manualPreferences = await preferences();
+    const alreadyOn = await toggle(true);
+    assert.ok(alreadyOn.enabled && !alreadyOn.civilian_only);
+    assert.equal(alreadyOn.in_view_count, undefined);
+    assert.equal(await preferences(), manualPreferences);
+    assert.equal((await toggle(false)).enabled, false);
+    assert.equal(await filter.isChecked(), false);
+    const setFilter = value => tool('set_layer_option', {id:'ships-enabled', control:'ships-civilian', value});
+    await setFilter('true');
+    await assert.rejects(setFilter('false'), /tylko zaznaczenie/);
     const first = await toggle(true);
     assert.equal(first.enabled, true);
     assert.equal(first.source_status, 'ready');
@@ -215,6 +235,61 @@ test('adding AIS keeps the previous layers and camera and reports the first feed
     assert.equal(unavailable.source_status, 'disabled');
     assert.match(unavailable.status, /Brak klucza AISStream/);
     assert.equal(unavailable.mapped_count, 0);
+    assert.deepEqual(env.errors, []);
+  } finally {await env.close();}
+});
+
+test('standard WICI layer switches match manual clicks and respect availability', {timeout: 90000}, async t => {
+  const env = await setup(8), page = env.page;
+  try {
+    await page.route('**/api/health', async route => {
+      const response = await route.fetch();
+      await route.fulfill({json:{...await response.json(), mode:'live'}});
+    });
+    await page.reload();
+    await page.waitForFunction(() => window.WiciRegion?.ready() && !document.getElementById('osm-enabled').disabled);
+    const controls = await page.locator('#layer-panel input[data-wici-layer]')
+      .evaluateAll(inputs => inputs.filter(input => (input.dataset.layerMode || 'map') === 'map')
+        .map(input => input.id));
+    const unavailable = [], checked = [];
+    const panelState = () => page.locator('#layer-panel input[type=checkbox][id]').evaluateAll(inputs =>
+      Object.fromEntries(inputs.map(input => [input.id, input.checked])));
+    for (const id of controls) {
+      const toggle = enabled => page.evaluate(([layer, enabled]) =>
+        window.WiciAssistantTools.execute('set_layer', {layer, enabled}), [id, enabled]);
+      const checkbox = page.locator('#' + id);
+      if (await checkbox.isDisabled()) {
+        await assert.rejects(toggle(!(await checkbox.isChecked())), /niedostępna/);
+        unavailable.push(id);
+        continue;
+      }
+      const initial = await checkbox.isChecked();
+      await checkbox.evaluate(el => {
+        for (let parent = el.parentElement; parent; parent = parent.parentElement) {
+          if (parent.tagName === 'DETAILS') parent.open = true;
+        }
+      });
+      const before = await panelState();
+      await checkbox.setChecked(!initial);
+      const manual = await panelState();
+      assert.equal(manual[id], !initial, id);
+      assert.equal((await toggle(initial)).enabled, initial, id);
+      assert.deepEqual(await panelState(), before, id);
+      assert.equal((await toggle(!initial)).enabled, !initial, id);
+      assert.deepEqual(await panelState(), manual, id);
+      assert.equal((await toggle(!initial)).enabled, !initial, id);
+      assert.deepEqual(await panelState(), manual, id);
+      await checkbox.setChecked(initial);
+      checked.push(id);
+    }
+    t.diagnostic('Manual click and assistant agree for ' + checked.length + ' switches: ' + checked.join(', '));
+    if (unavailable.length) t.diagnostic('Disabled in both interfaces: ' + unavailable.join(', '));
+    for (const id of ['ukraine-enabled', 'quality-enabled']) {
+      const current = await page.locator('#' + id).isChecked();
+      await assert.rejects(page.evaluate(layer =>
+        window.WiciAssistantTools.execute('set_layer', {layer, enabled:true}), id), /inspect_layer|niedostępna/);
+      assert.equal(await page.locator('#' + id).isChecked(), current);
+    }
     assert.deepEqual(env.errors, []);
   } finally {await env.close();}
 });
