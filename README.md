@@ -161,7 +161,7 @@ Aby zachować klucz między uruchomieniami, ustaw zmienną środowiskową `OPENA
 api_key = "TWÓJ_KLUCZ_API_OPENAI"
 ```
 
-Rozmowa wymaga internetu. OpenAI otrzymuje nagranie polecenia do transkrypcji oraz tekst rozmowy, kontekst mapy i wyniki narzędzi do wykonania zadania. Projekt API musi mieć dostęp do obu modeli. Tryb demonstracyjny działa offline. [Rozpoznawanie nagrań przez gpt-transcribe](https://developers.openai.com/api/docs/guides/speech-to-text) · [Model sterujący gpt-5.4-mini](https://developers.openai.com/api/docs/models/gpt-5.4-mini)
+Rozmowa wymaga internetu. WICI wysyła nagranie polecenia do OpenAI, gdzie model `gpt-transcribe` rozpoznaje słowa. Domyślny model sterujący `gpt-6.1-terra` otrzymuje tekst rozmowy, kontekst mapy i wyniki narzędzi przez Responses API. Projekt API musi mieć dostęp do obu modeli. Tryb demonstracyjny działa offline. [Rozpoznawanie nagrań](https://developers.openai.com/api/docs/guides/speech-to-text) · [GPT-6.1 Terra](https://developers.openai.com/api/docs/models/gpt-6.1-terra)
 
 ## Konfiguracja i klucze API
 

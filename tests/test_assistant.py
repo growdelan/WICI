@@ -6,10 +6,11 @@ from email.parser import BytesParser
 
 import httpx
 import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 from wici.app import create_app
-from wici.assistant import BODY_LIMITS, COMPLETIONS, MODEL, TRANSCRIPTIONS, tool_choice
+from wici.assistant import BODY_LIMITS, MODEL, RESPONSES, TRANSCRIPTIONS, read_response, tool_choice
 from wici.config import Config
 from wici.scheduler import INTERVALS
 
@@ -50,7 +51,7 @@ async def test_named_city_uses_a_destination_while_relative_zoom_stays_available
     async def choose(text):
         return await tool_choice({'role':'user', 'content':json.dumps({'polecenie':text})}, {'show_place','move_map'})
     for text in ['Przybliż mapę w Wałbrzychu.', 'Pokaż mi mapę we Wrocławiu', 'Przenieś mapę do Wałbrzycha.']:
-        assert await choose(text) == {'type':'function', 'function':{'name':'show_place'}}
+        assert await choose(text) == {'type':'function', 'name':'show_place'}
     for text in ['Przybliż o dwa kroki.', 'Przybliż mapę w tym miejscu', 'Przybliż mapę w Wałbrzychu i włącz radar.']:
         assert await choose(text) == 'required'
 
@@ -58,7 +59,10 @@ async def test_named_city_uses_a_destination_while_relative_zoom_stays_available
 def test_transcription_and_grounded_turn_use_separate_requests(tmp_path):
     received = []
     function = {'name': 'show_place', 'parameters': {'type': 'object'}, 'description': 'Pokaż miejsce'}
-    call = {'id': 'call_1', 'type': 'function', 'function': {'name': 'show_place', 'arguments': '{"place":"Podzamcze"}'}}
+    reasoning = {'type': 'reasoning', 'id': 'rs_1', 'encrypted_content': 'opaque'}
+    fn = {'name': 'show_place', 'arguments': '{"place":"Podzamcze"}'}
+    action = {'type': 'function_call', 'call_id': 'call_1', **fn}
+    call = {'id': 'call_1', 'type': 'function', 'function': fn, 'reasoning': [reasoning]}
 
     def openai(request):
         assert request.headers['Authorization'] == f'Bearer {KEY}'
@@ -73,16 +77,20 @@ def test_transcription_and_grounded_turn_use_separate_requests(tmp_path):
                      if part.get_param('name', header='Content-Disposition') == 'keywords[]']
             assert 'Podzamcze' in hints and 'Wałbrzych' in hints
             return httpx.Response(200, json={'text': 'Pod Zamcze'})
-        assert str(request.url) == COMPLETIONS
+        assert str(request.url) == RESPONSES
         body = json.loads(request.content)
-        assert not body['store'] and body['tools'] == [{'type': 'function', 'function': function}]
+        assert body['model'] == 'gpt-6.1-terra'
+        assert not body['store'] and not body['parallel_tool_calls']
+        assert body['tools'] == [{'type': 'function', 'strict': False, **function}]
         received.append(body['tool_choice'])
-        if body['messages'][-1]['role'] == 'user':
-            choice = {'finish_reason': 'tool_calls', 'message': {'tool_calls': [call]}}
+        if body['input'][-1].get('role') == 'user':
+            output = [{**reasoning, 'summary': []}, action]
         else:
-            assert body['messages'][-1]['tool_call_id'] == call['id']
-            choice = {'finish_reason': 'stop', 'message': {'content': 'Na mapie jest Podzamcze.'}}
-        return httpx.Response(200, json={'choices': [choice]})
+            assert body['input'][-3:] == [{**reasoning, 'summary': []}, action, {
+                'type': 'function_call_output', 'call_id': 'call_1', 'output': '{"place":"Podzamcze"}'}]
+            output = [{'type': 'message', 'phase': 'final_answer',
+                       'content': [{'type': 'output_text', 'text': 'Na mapie jest Podzamcze.'}]}]
+        return httpx.Response(200, json={'status': 'completed', 'output': output})
 
     with application(tmp_path, openai) as client:
         assert client.get(STATUS).json() == {'enabled': True, 'reason': 'ready', 'model': MODEL}
@@ -96,6 +104,21 @@ def test_transcription_and_grounded_turn_use_separate_requests(tmp_path):
         assert response.json() == {'text': 'Na mapie jest Podzamcze.'}
         assert response.headers['Cache-Control'] == 'no-store'
     assert received == ['required', 'auto']
+
+
+@pytest.mark.parametrize(('status', 'output'), [
+    ('incomplete', [{'type': 'message', 'content': [{'type': 'output_text', 'text': 'Gotowe.'}]}]),
+    ('completed', [{'type': 'message', 'phase': 'commentary',
+                    'content': [{'type': 'output_text', 'text': 'Sprawdzam.'}]}]),
+    ('completed', [{'type': 'function_call', 'name': 'other_tool', 'call_id': 'call_1', 'arguments': '{}'}]),
+    ('completed', [{'type': 'function_call', 'name': 'show_place', 'call_id': 'call_1', 'arguments': '[]'}]),
+    ('completed', [{'type': 'function_call', 'name': 'show_place', 'call_id': i, 'arguments': '{}'}
+                   for i in ('call_1', 'call_2')]),
+])
+def test_unfinished_responses_and_invalid_actions_are_rejected(status, output):
+    with pytest.raises(HTTPException) as error:
+        read_response({'status': status, 'output': output}, {'show_place'})
+    assert error.value.status_code == 502
 
 
 def test_temporary_key_round_trip(tmp_path, monkeypatch):

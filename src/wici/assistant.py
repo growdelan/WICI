@@ -11,10 +11,10 @@ from pydantic import BaseModel, Field, SecretStr
 from wici.config import Config
 from wici.places import local_index
 
-MODEL = 'gpt-5.4-mini'
+MODEL = 'gpt-6.1-terra'
 TRANSCRIBE_MODEL = 'gpt-transcribe'
 TRANSCRIPTIONS = 'https://api.openai.com/v1/audio/transcriptions'
-COMPLETIONS = 'https://api.openai.com/v1/chat/completions'
+RESPONSES = 'https://api.openai.com/v1/responses'
 AUDIO_TYPES = {'audio/webm': 'webm', 'audio/ogg': 'ogg', 'audio/mp4': 'mp4', 'audio/wav': 'wav'}
 BODY_LIMITS = {'/api/assistant/transcribe': 4 * 1024 * 1024, '/api/assistant/turn': 512 * 1024}
 INSTRUCTIONS = (
@@ -42,10 +42,23 @@ class Function(BaseModel):
     parameters: dict
 
 
+class CallFunction(BaseModel):
+    name: str = Field(pattern=r'^[a-z][a-z0-9_]{0,63}$')
+    arguments: str
+
+
+class ReasoningItem(BaseModel):
+    id: str
+    type: Literal['reasoning']
+    encrypted_content: str
+    summary: list = Field(default_factory=list, max_length=0)
+
+
 class ToolCall(BaseModel):
     id: str = Field(min_length=1, max_length=200)
     type: Literal['function']
-    function: dict[str, str]
+    function: CallFunction
+    reasoning: list[ReasoningItem] = Field(default_factory=list)
 
 
 class Message(BaseModel):
@@ -78,8 +91,50 @@ async def tool_choice(last_message, names):
             if target:
                 index = await asyncio.to_thread(local_index)
                 if index.matches(target[1], 'city'):
-                    return {'type': 'function', 'function': {'name':'show_place'}}
+                    return {'type': 'function', 'name': 'show_place'}
     return 'required'
+
+
+def response_input(messages: list[Message]) -> list[dict]:
+    items = []
+    for message in messages:
+        if message.role == 'assistant' and message.tool_calls:
+            for call in message.tool_calls:
+                items.extend(item.model_dump() for item in call.reasoning)
+                items.append({'type': 'function_call', 'call_id': call.id, **call.function.model_dump()})
+        elif message.role == 'tool':
+            items.append({'type': 'function_call_output', 'call_id': message.tool_call_id, 'output': message.content})
+        else:
+            item = {'role': message.role, 'content': message.content}
+            if message.role == 'assistant':
+                item['phase'] = 'final_answer'
+            items.append(item)
+    return items
+
+
+def read_response(result: dict, names: set[str]) -> dict:
+    try:
+        if result['status'] != 'completed':
+            raise ValueError
+        output = result['output']
+        calls = [item for item in output if item['type'] == 'function_call']
+        if calls:
+            item, = calls
+            fn = CallFunction.model_validate(item)
+            if fn.name not in names or not isinstance(json.loads(fn.arguments), dict):
+                raise ValueError
+            # With store=False the browser carries the encrypted reasoning into the next tool step.
+            reasoning = [ReasoningItem.model_validate(part) for part in output if part['type'] == 'reasoning']
+            call = ToolCall(id=item['call_id'], type='function', function=fn, reasoning=reasoning)
+            return {'call': call.model_dump(exclude_defaults=True)}
+        text = '\n'.join(part['text'] for item in output
+                         if item['type'] == 'message' and item.get('phase') != 'commentary'
+                         for part in item['content'] if part['type'] == 'output_text').strip()
+        if text:
+            return {'text': text}
+    except (KeyError, TypeError, ValueError):
+        pass
+    raise HTTPException(502, 'Model nie ukończył polecenia. Sprawdź ostatni stan mapy.')
 
 
 def create_assistant_router(config: Config, demo: bool) -> APIRouter:
@@ -176,28 +231,14 @@ def create_assistant_router(config: Config, demo: bool) -> APIRouter:
     @router.post('/turn')
     async def turn(request: Request, body: Turn):
         key = credential(request)
-        messages = [m.model_dump(exclude_none=True) for m in body.messages]
-        tools = [{'type': 'function', 'function': tool.model_dump()} for tool in body.tools]
-        result = await upstream(request, key, COMPLETIONS, json={
-            'model': MODEL, 'store': False, 'parallel_tool_calls': False, 'tools': tools,
-            'messages': [{'role': 'developer', 'content': INSTRUCTIONS}, *messages],
-            'max_completion_tokens': 1600,
-            'tool_choice': await tool_choice(messages[-1], {tool.name for tool in body.tools}),
+        names = {tool.name for tool in body.tools}
+        result = await upstream(request, key, RESPONSES, json={
+            'model': MODEL, 'store': False, 'instructions': INSTRUCTIONS, 'input': response_input(body.messages),
+            'parallel_tool_calls': False, 'tools': [{'type': 'function', 'strict': False, **tool.model_dump()}
+                                                    for tool in body.tools],
+            'max_output_tokens': 1600, 'reasoning': {'effort': 'low'},
+            'tool_choice': await tool_choice(body.messages[-1].model_dump(), names),
         })
-        try:
-            choice = result['choices'][0]
-            message = choice['message']
-            if choice['finish_reason'] == 'tool_calls':
-                call, = message['tool_calls']
-                fn = call['function']
-                if (call['type'] != 'function' or fn['name'] not in {tool.name for tool in body.tools}
-                        or not isinstance(json.loads(fn['arguments']), dict)):
-                    raise ValueError
-                return {'call': ToolCall.model_validate(call).model_dump()}
-            if choice['finish_reason'] == 'stop' and isinstance(message['content'], str) and message['content'].strip():
-                return {'text': message['content'].strip()}
-        except (KeyError, IndexError, TypeError, ValueError):
-            pass
-        raise HTTPException(502, 'Model nie ukończył polecenia. Sprawdź ostatni stan mapy.')
+        return read_response(result, names)
 
     return router
