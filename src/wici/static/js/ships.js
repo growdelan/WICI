@@ -3,7 +3,7 @@ window.WiciShips = (() => {
   const $ = id => document.getElementById(`ships-${id}`);
   const node = (tag, text) => {const n=document.createElement(tag);if(text!=null)n.textContent=text;return n;};
   const REFRESH_MS=10000, MAX_AGE=900, OLD_AGE=300;
-  let map, health={}, visible=false, layer, data, timer=null, ageTimer=null, request=null, generation=0;
+  let map, health={}, visible=false, layer, data, timer=null, ageTimer=null, request=null, generation=0, latestRead=null;
   const markers=new Map();
   const shown=()=>Boolean(map)&&visible&&!document.hidden&&health.mode==='live'&&$('enabled').checked;
   const age=(item,now=Date.now())=>{const time=Date.parse(item.position_at);return Number.isFinite(time)?Math.max(0,(now-time)/1000):Infinity;};
@@ -23,7 +23,8 @@ window.WiciShips = (() => {
     if(!data)return;
     const old=[...markers.values()].filter(marker=>age(marker.ship)>OLD_AGE).length;
     const phase=data.status==='connecting'?' · łączenie i zbieranie pozycji':data.status==='disabled'?' · źródło niedostępne':'';
-    status(`Statki: ${markers.size}${old?` · ${old} pozycji starszych niż 5 min`:''}${phase} · odświeżanie co 10 s${data.stale?' · dane nieaktualne':''}${data.message?` · ${data.message}`:''}`,data.stale||data.status==='error'||data.status==='disabled');
+    const label=$('civilian').checked?'Statki typów cywilnych według AIS':'Statki';
+    status(`${label}: ${markers.size}${old?` · ${old} pozycji starszych niż 5 min`:''}${phase} · odświeżanie co 10 s${data.stale?' · dane nieaktualne':''}${data.message?` · ${data.message}`:''}`,data.stale||data.status==='error'||data.status==='disabled');
   }
   function popup(marker){
     const item=marker.ship;
@@ -64,6 +65,7 @@ window.WiciShips = (() => {
     if(!layer){layer=L.layerGroup();layer.addTo(map);}
     const live=new Set(),now=Date.now();
     for(const item of data?.items||[]){
+      if($('civilian').checked && classification(item).key!=='civilian')continue;
       if(window.WiciRegion&&!window.WiciRegion.contains(item.latitude,item.longitude))continue;
       if(!item.mmsi||!Number.isFinite(item.latitude)||!Number.isFinite(item.longitude)||age(item,now)>MAX_AGE)continue;
       const key=String(item.mmsi);live.add(key);
@@ -120,9 +122,10 @@ window.WiciShips = (() => {
       data={...(data||{items:[]}),stale:true,status:'error',message:'Nie udało się odświeżyć danych. Ponowna próba za 10 s.'};render();
     }finally{
       clearTimeout(timeout);if(request===controller)request=null;
-      if(run===generation&&shown())timer=setTimeout(()=>{timer=null;load();},REFRESH_MS);
+      if(run===generation&&shown())timer=setTimeout(()=>{timer=null;refresh();},REFRESH_MS);
     }
   }
+  function refresh(){latestRead=load();}
   function sync(options={}){
     if(options.visible!==undefined)visible=options.visible;
     if(options.health)health=options.health;
@@ -130,18 +133,34 @@ window.WiciShips = (() => {
     $('map-legend').hidden=!shown();
     if(!shown()){
       generation++;request?.abort();request=null;clearTimeout(timer);timer=null;clearInterval(ageTimer);ageTimer=null;
-      if(layer)map.removeLayer(layer);layer=null;markers.clear();
+      if(layer)map.removeLayer(layer);layer=null;markers.clear();data=null;latestRead=null;
       status(health.mode==='demo'?'Statki wyłączone w demonstracji.':$('enabled').checked?'Statki wstrzymane poza widoczną mapą.':'Warstwa statków wyłączona.');return;
     }
     if(ageTimer===null)ageTimer=setInterval(tick,1000);
-    if(timer===null&&!request)load();
+    if(timer===null&&!request)refresh();
+  }
+  // Use native controls so the map, the panel and saved preferences all see the same change.
+  async function setCivilianEnabled(enabled) {
+    const toggle = $('enabled'), filter = $('civilian');
+    if (enabled && !filter.checked) filter.click();
+    if (toggle.checked !== enabled) toggle.click();
+    if (enabled) {
+      await latestRead;
+      if (!toggle.checked || !filter.checked) throw Error('Ustawienia warstwy statków zostały zmienione.');
+    }
+    const bounds = map.getBounds();
+    const inView = [...markers.values()].filter(marker => bounds.contains(marker.getLatLng()));
+    return {source_status: enabled ? (data?.status || (shown() ? 'connecting' : 'paused')) : 'off',
+      mapped_count: markers.size, in_view_count: inView.length, stale: Boolean(data?.stale)};
   }
   function init(options){
     if(map||!options.map)return;
     map=options.map;health=options.health||{};
     map.createPane('shipPositions').style.zIndex='610';
     map.attributionControl.addAttribution('<a href="https://aisstream.io/" target="_blank" rel="noopener noreferrer">AISStream</a>');
+    $('enabled').wiciSetEnabled=setCivilianEnabled;
     $('enabled').addEventListener('change',()=>sync());
+    $('civilian').addEventListener('change',()=>render());
     $('baltic').addEventListener('click',()=>map.fitBounds([[53.4,9.4],[66,30.5]],{padding:[20,20]}));
   }
   document.addEventListener('wici:regionchange',()=>{if(map)render();});

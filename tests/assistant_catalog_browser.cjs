@@ -29,13 +29,17 @@ test('catalog reads the real layer panel, observes configuration and uses native
     assert.deepEqual(ids, declared);
     for (const layer of all.layers) assert.ok(layer.kind && layer.area && layer.fields && layer.operations.length, layer.id);
     assert.ok(!ids.includes('s2-quality'));
-    for (const id of ['quality-enabled', 'aircraft-enabled', 'ukraine-enabled', 'ships-enabled']) {
+    for (const id of ['quality-enabled', 'aircraft-enabled', 'ukraine-enabled']) {
       const item = await run('inspectLayer', {id});
       assert.ok(ids.includes(id) && item.description && !item.operations.includes('set_layer'), id);
       assert.deepEqual(item.controls, []);
       await assert.rejects(page.evaluate(id => window.WiciAssistantCatalog.setLayer({id, enabled:true}), id));
     }
     const sea = await run('inspectLayer', {id:'ships-enabled'});
+    assert.ok(sea.operations.includes('set_layer'));
+    assert.deepEqual(sea.controls, []);
+    assert.equal(sea.available, false);
+    await assert.rejects(run('setLayer', {id:sea.id, enabled:true}), /demonstracji/);
     assert.deepEqual(sea.actions.map(action => action.id), ['ships-baltic']);
     const forecast = await run('inspectLayer', {id:'weather-wind'});
     assert.ok(forecast.operations.includes('compare_provinces'));
@@ -161,5 +165,56 @@ test('runtime discovery picks up new registered layers and changing option lists
       /niedostępna/);
     assert.deepEqual(env.errors, []);
     assert.deepEqual(env.external, []);
+  } finally {await env.close();}
+});
+
+test('adding AIS keeps the previous layers and camera and reports the first feed status', {timeout: 45000}, async () => {
+  const env = await setup(8), page = env.page;
+  try {
+    await page.route('**/api/health', async route => {
+      const response = await route.fetch();
+      await route.fulfill({json:{...await response.json(), mode:'live'}});
+    });
+    let missingKey = false;
+    await page.route('**/api/ships', route => {
+      const items = [70, 35, null].map((type_code, i) => ({
+        mmsi:String(100000000 + i), type_code, latitude:55, longitude:19 + i,
+        position_at:new Date().toISOString(),
+      }));
+      return route.fulfill({json:missingKey
+        ? {status:'disabled', message:'Brak klucza AISStream w konfiguracji lokalnej.', items:[]}
+        : {status:'ready', stale:false, items}});
+    });
+    await page.reload();
+    await page.waitForFunction(() => window.WiciRegion?.ready() && !document.getElementById('ships-enabled').disabled);
+    const tool = (name, args) => page.evaluate(([name, args]) => window.WiciAssistantTools.execute(name, args), [name, args]);
+    const toggle = enabled => tool('set_layer', {layer:'ships-enabled', enabled});
+    await tool('set_layer', {layer:'radar-enabled', enabled:true});
+    await page.evaluate(() => state.map.setView([50.77, 16.28], 12, {animate:false}));
+    const camera = (await tool('get_map_context', {})).camera;
+    const discovered = await tool('discover_wici', {query:'statków'});
+    assert.ok(discovered.layers.some(layer => layer.id === 'ships-enabled' && layer.operations.includes('set_layer')));
+    const first = await toggle(true);
+    assert.equal(first.enabled, true);
+    assert.equal(first.source_status, 'ready');
+    assert.equal(first.mapped_count, 1);
+    assert.equal(first.in_view_count, 0);
+    assert.equal(await page.locator('.leaflet-shipPositions-pane .ship-civilian').count(), 1);
+    assert.equal(await page.locator('.leaflet-shipPositions-pane .ship-military, .leaflet-shipPositions-pane .ship-unclassified').count(), 0);
+    assert.equal((await toggle(true)).mapped_count, 1);
+    assert.equal(await page.locator('#ships-civilian').isChecked(), true);
+    const off = await toggle(false);
+    assert.equal(off.enabled, false);
+    assert.equal(off.mapped_count, 0);
+    assert.deepEqual((await tool('get_map_context', {})).camera, camera);
+    assert.equal(await page.locator('#radar-enabled').isChecked(), true);
+    assert.equal(await page.locator('#communications-enabled').isChecked(), true);
+    missingKey = true;
+    const unavailable = await toggle(true);
+    assert.equal(unavailable.enabled, true);
+    assert.equal(unavailable.source_status, 'disabled');
+    assert.match(unavailable.status, /Brak klucza AISStream/);
+    assert.equal(unavailable.mapped_count, 0);
+    assert.deepEqual(env.errors, []);
   } finally {await env.close();}
 });

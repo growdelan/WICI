@@ -9,7 +9,7 @@ class Element {
   append(...nodes){this.children.push(...nodes);}
   addEventListener(event,callback){this.listeners[event]=callback;}
 }
-const controls={'ships-enabled':new Element(),'ships-status':new Element(),'ships-baltic':new Element(),'ships-map-legend':new Element()};
+const controls={'ships-enabled':new Element(),'ships-civilian':new Element(),'ships-status':new Element(),'ships-baltic':new Element(),'ships-map-legend':new Element()};
 const doc={hidden:false,getElementById:id=>controls[id],createElement:()=>new Element(),addEventListener(){}};
 const map={fitBounds(bounds){this.bounds=bounds;},createPane:()=>({style:{}}),attributionControl:{addAttribution(){}},removeLayer(layer){layer.removed=true;}};
 const L={layerGroup:()=>({addTo(){return this;},removeLayer(marker){marker.removed=true;}}),divIcon:options=>options,

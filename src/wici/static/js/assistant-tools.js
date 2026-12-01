@@ -27,7 +27,7 @@ window.WiciAssistantTools = (() => {
       refresh: {type: 'boolean', description: 'Wymuś nowy odczyt rejestru online pomimo niedawnego zapytania.'}}, ['place']);
   define('move_map', 'Przesuń, przybliż albo oddal mapę 2D lub wróć do poprzedniego kadru.',
     {direction: choice('north', 'south', 'east', 'west', 'zoom_in', 'zoom_out', 'back'), steps: integer(1, 3)}, ['direction']);
-  define('set_layer', 'Włącz lub wyłącz wskazaną warstwę mapy Sytuacji.',
+  define('set_layer', 'Włącz lub wyłącz wskazaną warstwę mapy Sytuacji. Prośba „włącz też” dotyczy tylko tej warstwy. Zachowaj kadr i poprzednie warstwy. Stan enabled potwierdza przełącznik, a status opisuje dostępność danych.',
     {layer: phrase('Identyfikator lub jednoznaczna nazwa z discover_wici. Dla pasażerskich rejsów użyj aircraft.'),
     enabled: {type: 'boolean'}}, ['layer', 'enabled']);
   define('search_objects', 'Przeszukaj rzeczywiste obiekty w Analizie po nazwie. Do nowego wyszukiwania podaj query. Pomiń kind przy ogólnym pytaniu. Wskaż rodzaj stacji, aby pobrać także jej aktualny katalog. Do pobrania kolejnej strony wystarczy cursor.',

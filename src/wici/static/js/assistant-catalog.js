@@ -69,7 +69,7 @@ window.WiciAssistantCatalog = (() => {
   function info(entry) {
     const {input, group, name} = entry;
     const operations = ['inspect_layer'];
-    if (entry.mode === 'map') operations.push('set_layer');
+    if (entry.mode === 'map' || input.hasAttribute('data-layer-toggle')) operations.push('set_layer');
     if (controls(entry).length) operations.push('set_layer_option');
     if (actions(entry).length) operations.push('run_layer_action');
     const supported = window.WiciAssistantTools?.functions || [];
@@ -209,10 +209,17 @@ window.WiciAssistantCatalog = (() => {
     if (typeof enabled !== 'boolean') throw Error('Podaj stan włączenia warstwy.');
     const entry = await onMap(id, isCurrent);
     if (!available(entry.input)) throw Error(clean('Warstwa jest niedostępna w tym trybie. ' + status(entry), 320));
-    if (entry.mode !== 'map') throw Error('Wybierz działanie udostępnione przez inspect_layer.');
-    if (entry.input.checked !== enabled) entry.input.click();
+    let details;
+    if (entry.input.hasAttribute('data-layer-toggle')) {
+      if (typeof entry.input.wiciSetEnabled !== 'function') throw Error('Sterowanie warstwą nie jest jeszcze gotowe.');
+      details = await entry.input.wiciSetEnabled(enabled);
+      if (!isCurrent()) throw Error('Polecenie zostało przerwane.');
+    } else {
+      if (entry.mode !== 'map') throw Error('Wybierz działanie udostępnione przez inspect_layer.');
+      if (entry.input.checked !== enabled) entry.input.click();
+    }
     if (entry.input.checked !== enabled) throw Error(status(entry) || 'Nie udało się zmienić stanu warstwy.');
-    return info(entry);
+    return {...details, ...info(entry)};
   }
   function optionValue(input, value) {
     const options = Array.from(input.options);
