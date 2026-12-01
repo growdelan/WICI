@@ -49,7 +49,7 @@ def test_key_sources_legacy_config_and_masking(tmp_path, monkeypatch):
 async def test_named_city_uses_a_destination_while_relative_zoom_stays_available():
     async def choose(text):
         return await tool_choice({'role':'user', 'content':json.dumps({'polecenie':text})}, {'show_place','move_map'})
-    for text in ['Przybliż mapę w Wałbrzychu.', 'Pokaż mi mapę we Wrocławiu']:
+    for text in ['Przybliż mapę w Wałbrzychu.', 'Pokaż mi mapę we Wrocławiu', 'Przenieś mapę do Wałbrzycha.']:
         assert await choose(text) == {'type':'function', 'function':{'name':'show_place'}}
     for text in ['Przybliż o dwa kroki.', 'Przybliż mapę w tym miejscu', 'Przybliż mapę w Wałbrzychu i włącz radar.']:
         assert await choose(text) == 'required'

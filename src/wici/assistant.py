@@ -72,7 +72,8 @@ async def tool_choice(last_message, names):
             data = {}
         text = data.get('polecenie') if isinstance(data, dict) else None
         if isinstance(text, str):
-            target = re.fullmatch(r'(?:przybliż|zbliż|pokaż)\s+(?:mi\s+)?mapę\s+(?:we?|do)\s+([^.!?]{1,120})[.!?]?',
+            target = re.fullmatch(r'(?:przybliż|zbliż|pokaż|przenieś|przesuń|wyśrodkuj|ustaw)\s+'
+                                  r'(?:mi\s+)?mapę\s+(?:we?|do|na)\s+([^.!?]{1,120})[.!?]?',
                                   text.strip(), re.IGNORECASE)
             if target:
                 index = await asyncio.to_thread(local_index)
