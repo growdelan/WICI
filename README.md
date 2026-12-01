@@ -145,6 +145,9 @@ Uruchom WICI w trybie zwykłym. W górnym pasku wybierz **Asystent**, wklej kluc
 
 Przykładowe polecenia w jednej rozmowie
 
+- „Przybliż Wałbrzych”, a potem „znajdź tam dzielnicę Podzamcze”. WICI zapamięta miasto, przybliży punkt dzielnicy i podpisze go na mapie. W zwykłym trybie pobiera wyniki z Państwowego Rejestru Nazw Geograficznych GUGiK. Ponowne zapytanie może wykorzystać wynik z ostatnich 10 minut. „Sprawdź jeszcze raz w aktualnym rejestrze” wymusza odczyt. Przy niedostępności GUGiK aplikacja podaje źródło zastępcze i korzysta z lokalnej kopii. [Źródło i zakres rejestru](THIRD_PARTY_NOTICES.md#wyszukiwanie-miejscowości-i-części-miast)
+- „Pokaż Nową Wieś w gminie Czaplinek”. WICI zawęża wyszukiwanie do gminy w całym rejestrze. Gdy kilka miejsc ma tę samą nazwę, asystent może zapytać o miasto lub gminę.
+- „Jakie warstwy są dostępne?”, „włącz radar opadów”, „ustaw jego widoczność na 40 procent”. Asystent odczytuje nazwy, dostępność, ustawienia i działania z panelu warstw. Może wyszukać opcję w bieżącej liście, np. linię autobusową po wybraniu miasta. Pytanie „co WICI ma dla Wisły?” przeszukuje katalog Analizy, a „pokaż kolejne wyniki” pobiera następną stronę.
 - „Pokaż Dolny Śląsk, włącz wodowskazy i przybliż Kłodzko”. Potem „Znajdź wodowskaz w Kłodzku i sprawdź, jak zmienił się stan wody w ostatnich 24 godzinach”. Analiza korzysta z dostępnych próbek, podaje czas i jednostkę.
 - „Pokaż rejsy w promieniu 30 kilometrów od Krakowa”. Potem „Wybierz pierwszy i podążaj za nim w 3D”, „Oddal kamerę” lub „Wróć do mapy”. Lista obejmuje świeże pozycje, które WICI potrafi przypisać do obsługiwanych linii pasażerskich. Podążanie wymaga wysokości i pozycji z ostatnich 30 sekund.
 - „Odtwórz ostatni odcinek tego rejsu”. Gdy zapis jest dostępny, możesz powiedzieć „Pokaż całą trasę” lub „Przybliż lotnisko w Balicach”. Jeśli brakuje zapisu, polecenie „Zbieraj od teraz” wykorzystuje funkcję rejestrowania dostępną w odtwarzaczu.

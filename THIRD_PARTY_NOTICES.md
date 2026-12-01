@@ -214,3 +214,45 @@ Zasady publicznej usługi i brak SLA: https://openfreemap.org/ .
 Dekoder [mapbox-vector-tile](https://github.com/tilezen/mapbox-vector-tile): MIT;
 [Shapely](https://github.com/shapely/shapely): BSD-3-Clause. Biblioteki są instalowane przez `uv`,
 wraz z ich zależnościami i odrębnymi licencjami; nie są vendoryzowane w kodzie WICI.
+
+## Wyszukiwanie miejscowości i części miast
+
+Opracowano na podstawie materiałów państwowego zasobu geodezyjnego i kartograficznego. Źródłem nazw, typów, hierarchii i współrzędnych jest rejestr PRNG Głównego Urzędu Geodezji i Kartografii, eksport z 30 listopada 2026 r. Portal otwartych danych wskazuje CC BY 4.0 i wymaga podania informacji o pochodzeniu materiałów PZGiK. [PRNG w Geoportalu](https://www.geoportal.gov.pl/pl/dane/panstwowy-rejestr-nazw-geograficznych-prng/) · [Metadane i warunki ponownego wykorzystania](https://api.dane.gov.pl/1.4/datasets/780) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.pl)
+
+WICI przetwarza źródłowy XLSX na lokalny indeks punktów w WGS84. Indeks obejmuje urzędowe miejscowości samodzielne oraz części miast z identyfikatorem SIMC prowadzącym do zarejestrowanego miasta. W obrębie jednego miasta pierwszeństwo ma urzędowy wpis danej nazwy. Punkty opisują lokalizacje reprezentacyjne. Dopełniacze i miejscowniki wyliczono ze słownika gramatycznego SGJP z kontrolą dopełniacza podanego przez PRNG. W indeksie zapisano zgodne, jednoznaczne formy. [Słownik gramatyczny języka polskiego](https://sgjp.pl/o-slowniku/) · [Warunki licencji Morfeusza i słowników](https://morfeusz.sgjp.pl/doc/license/)
+
+Do odtworzenia indeksu pobierz [archiwum XLSX z GUGiK](https://opendata.geoportal.gov.pl/prng/PRNG_MIEJSCOWOSCI_XLSX.zip). Dostawca aktualizuje plik pod tym adresem. Bieżące wydanie WICI przygotowano z archiwum o SHA-256 `6ab3a75f06957b3b12708da9326f86345b6c8aa7c403af867c596561a0936ad9` oraz słownika `pl.sgjp.sgjp-2026.11.16`. Z katalogu projektu uruchom polecenie z pobranym archiwum.
+
+```sh
+uv run --isolated --no-project --with openpyxl==3.1.5 --with pyproj==3.8.0 --with morfeusz2==1.99.16 python scripts/prepare_places.py PRNG_MIEJSCOWOSCI_XLSX.zip
+```
+
+Licencja BSD-2-Clause dla danych słownika SGJP wykorzystywanych do odmiany nazw
+
+```text
+Copyright © 2007–2026 Marcin Woliński, Zbigniew Bronk, Włodzimierz Gruszczyński, Witold Kieraś, Zygmunt Saloni, Danuta Skowrońska, Robert Wołosz
+
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+Redistributions of source code must retain the above copyright notice,
+this list of conditions and the following disclaimer.
+Redistributions in binary form must reproduce the above copyright
+notice, this list of conditions and the following disclaimer in the
+documentation and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY COPYRIGHT HOLDERS “AS IS” AND ANY EXPRESS
+OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL COPYRIGHT HOLDERS OR CONTRIBUTORS BE
+LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
+THE POSSIBILITY OF SUCH DAMAGE.
+```

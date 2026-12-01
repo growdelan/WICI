@@ -15,35 +15,8 @@ window.WiciAssistantMap = (() => {
     [/^air_quality_station:gios:[0-9]{1,15}$/, 'air_quality_station'],
     [/^communication:[0-9]{1,15}$/, 'communication'], [/^area:prg:(?:\d{2}|\d{4})$/, 'area'],
   ];
-  const cities = [
-    ['Warszawa|Warszawie|Warszawy|Warszawę|Warszawą', 52.230, 21.012, '14'],
-    ['Kraków|Krakowie|Krakowa|Krakowem', 50.062, 19.937, '12'],
-    ['Łódź|Łodzi|Łodzią', 51.759, 19.456, '10'],
-    ['Wrocław|Wrocławiu|Wrocławia|Wrocławiem', 51.108, 17.038, '02'],
-    ['Poznań|Poznaniu|Poznania|Poznaniem', 52.408, 16.934, '30'],
-    ['Gdańsk|Gdańsku|Gdańska|Gdańskiem', 54.352, 18.646, '22'],
-    ['Gdynia|Gdyni|Gdynię|Gdynią', 54.519, 18.531, '22'],
-    ['Szczecin|Szczecinie|Szczecina|Szczecinem', 53.428, 14.552, '32'],
-    ['Bydgoszcz|Bydgoszczy|Bydgoszczą', 53.124, 18.008, '04'],
-    ['Lublin|Lublinie|Lublina|Lublinem', 51.247, 22.568, '06'],
-    ['Białystok|Białymstoku|Białegostoku|Białymstokiem', 53.132, 23.169, '20'],
-    ['Katowice|Katowicach|Katowic|Katowicami', 50.260, 19.021, '24'],
-    ['Gorzów Wielkopolski|Gorzowie Wielkopolskim|Gorzowa Wielkopolskiego|Gorzów|Gorzowie', 52.732, 15.237, '08'],
-    ['Zielona Góra|Zielonej Górze|Zielonej Góry|Zieloną Górę', 51.935, 15.507, '08'],
-    ['Opole|Opolu|Opola|Opolem', 50.669, 17.923, '16'],
-    ['Rzeszów|Rzeszowie|Rzeszowa|Rzeszowem', 50.042, 22.005, '18'],
-    ['Olsztyn|Olsztynie|Olsztyna|Olsztynem', 53.779, 20.481, '28'],
-    ['Toruń|Toruniu|Torunia|Toruniem', 53.014, 18.598, '04'],
-    ['Kielce|Kielcach|Kielc|Kielcami', 50.867, 20.629, '26'],
-    ['Kłodzko|Kłodzku|Kłodzka|Kłodzkiem', 50.438, 16.654, '02'],
-  ];
   const normalize = value => String(value ?? '').toLocaleLowerCase('pl').normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '').replaceAll('ł', 'l').replace(/[-.,]/g, ' ').replace(/\s+/g, ' ').trim();
-  const cityNames = new Map();
-  for (const [forms, lat, lon, province] of cities) {
-    const [name] = forms.split('|');
-    for (const form of forms.split('|')) cityNames.set(placeKey(form), {name, lat, lon, province, kind: 'city'});
-  }
   function placeKey(value) {
     // PRG supplies nominative names. Normalize the administrative noun and
     // adjective in common spoken forms such as „w powiecie kłodzkim”.
@@ -67,7 +40,7 @@ window.WiciAssistantMap = (() => {
     ['wielkopolska','30'], ['wielkopolsce','30'], ['wielkopolski','30'], ['wielkopolske','30'],
     ['podkarpacie','18'], ['podkarpaciu','18'], ['podkarpacia','18'],
   ]);
-  function resolvePlace(place) {
+  function localPlace(place) {
     const raw = String(place ?? '').trim();
     if (!raw || raw.length > 120) throw new Error('Podaj nazwę miejscowości, powiatu lub województwa w Polsce.');
     const key = placeKey(raw), geometries = host().geometries;
@@ -80,9 +53,6 @@ window.WiciAssistantMap = (() => {
     const airport = airports.find(item => item.aliases.includes(airportName) || item.aliases.includes(airportLocality) || normalize(item.name) === prefix);
     if (airport) return {name: airport.name, code: airport.code, lat: airport.lat, lon: airport.lon, province: airport.province, kind: 'airport'};
     const regionCode = regionAliases.get(prefix);
-    const administrative = provinceOnly || countyOnly;
-    const city = !administrative && cityNames.get(key);
-    if (city) return {...city};
     const matches = [];
     for (const [code, feature] of geometries) {
       if (code === 'PL') {
@@ -91,6 +61,9 @@ window.WiciAssistantMap = (() => {
       }
       if ((provinceOnly && code.length !== 2) || (countyOnly && code.length !== 4)) continue;
       const name = feature.properties.name;
+      // City counties share their city's name. Only an explicit county request
+      // or PRG code selects the polygon; a city request uses a locality point.
+      if (code.length === 4 && !countyOnly && raw !== code) continue;
       if (raw === code || regionCode === code || placeKey(name) === key) {
         matches.push({code, feature, name, kind: code.length === 2 ? 'province' : 'county'});
       }
@@ -100,9 +73,118 @@ window.WiciAssistantMap = (() => {
     }
     if (matches.length > 1) throw new Error('Nazwa jest niejednoznaczna. Wybierz kod PRG: ' +
       matches.map(m => m.name + ' (' + (geometries.get(m.code.slice(0,2))?.properties.name || '') + ', ' + m.code + ')').join(', '));
-    if (!matches.length) throw new Error('Brak takiego miejsca w lokalnym katalogu miast, powiatów i województw.');
+    if (!matches.length) return null;
     const {name, kind, code, feature} = matches[0], center = host().featureBounds(feature).getCenter();
     return {name, kind, code, lat: center.lat, lon: center.lng, province: code === 'PL' ? '' : code.slice(0, 2)};
+  }
+  function resolvePlace(place) {
+    const local = localPlace(place);
+    if (!local) throw new Error('Brak takiego obszaru PRG lub lotniska.');
+    return local;
+  }
+  const districtPrefix = /^(?:dzielnic(?:a|y|ę|e|ą)|osiedl(?:e|a|u|em))(?=\s|$)\s*/iu;
+  function stripPreposition(text) {return text.replace(/^(?:we?|do|na)\s+/iu, '').trim();}
+  function cityName(text) {
+    return stripPreposition(text).replace(/^(?:mieście|miasta|miasto)\s+/iu, '');
+  }
+  function isKnownCity(name) {
+    if (activePlace?.city && normalize(activePlace.city) === normalize(cityName(name))) return true;
+    for (const [code, feature] of host().geometries) {
+      if (code.length === 4 && Number(code.slice(2)) >= 60 && placeKey(feature.properties.name) === placeKey(name)) return true;
+    }
+    return false;
+  }
+  function placeParts(spoken) {
+    const text = stripPreposition(spoken);
+    const district = districtPrefix.test(text);
+    if (!text.replace(districtPrefix, '')) throw new Error('Podaj nazwę dzielnicy lub osiedla.');
+    // Preserve the registered name („Na Skarpie”, „Osiedle Leśne”). The PRNG
+    // tries its exact and inflected forms before stripping descriptive prefixes.
+    const inCity = /^(.+?)\s+(?:we?|na terenie miasta)\s+(.+)$/iu.exec(spoken);
+    if (inCity) return {name: inCity[1], city: cityName(inCity[2]), district: true};
+    // Accept both „Podzamcze, Wałbrzych” and „Wałbrzych – dzielnica Podzamcze”.
+    const pair = spoken.split(/\s*[,–—]\s*|\s+-\s+/u);
+    if (pair.length === 2 && pair.every(Boolean)) {
+      const [first, second] = pair;
+      if (isKnownCity(first) || districtPrefix.test(second)) return {name: second, city: cityName(first), district: true};
+      if (isKnownCity(second) || districtPrefix.test(first)) return {name: first, city: cityName(second), district: true};
+      return {name: first, city: cityName(second), district: true, reverse: {name: second, city: cityName(first)}};
+    }
+    const parts = text.split(/\s+/u);
+    for (let i = 1; i < parts.length; i++) {
+      const first = parts.slice(0, i).join(' '), second = parts.slice(i).join(' ');
+      if (isKnownCity(first)) return {name: second, city: cityName(first), district: true};
+      if (isKnownCity(second) && !district) return {name: first, city: cityName(second), district: true};
+    }
+    return {name: spoken, district};
+  }
+  async function searchPlaces(name, city, kind, refresh, municipality) {
+    const params = new URLSearchParams({q: name, kind});
+    if (city) params.set('city', city);
+    if (municipality) params.set('municipality', municipality.trim());
+    if (refresh) params.set('refresh', 'true');
+    const result = await host().api('/places/search?' + params);
+    const origin = {source: result.source || 'GUGiK PRNG', lookup: result.lookup || 'local', warning: result.warning || null};
+    const items = result.items || [];
+    if ((result.total ?? items.length) > 1 || items.length > 1) {
+      const labels = items.map(item =>
+        [item.name, item.city !== item.name && item.city, item.municipality && 'gm. ' + item.municipality,
+          item.county && 'pow. ' + item.county, item.province_name, item.id && 'PRNG ' + item.id].filter(Boolean).join(', '));
+      const total = result.total ?? items.length;
+      const more = total > items.length ? ' Pokazano pierwsze ' + items.length + ' wyników. Podanie nazwy gminy zawęzi wyszukiwanie w całym rejestrze.' : '';
+      throw new Error('Nazwa jest niejednoznaczna. Doprecyzuj miasto lub gminę. Liczba dopasowań: ' +
+        total + '.' + more + ' Warianty: ' + labels.join('; ') + (origin.warning ? ' ' + origin.warning : ''));
+    }
+    const item = items[0];
+    if (!item) return {origin, place: null};
+    if (!['city','district','locality'].includes(item.kind) || !item.name || !Number.isFinite(item.lat) ||
+        !Number.isFinite(item.lon) || !/^\d{2}$/.test(item.province) || (kind !== 'auto' && kind !== item.kind)) {
+      throw new Error('Brak poprawnego położenia dla podanego miejsca.');
+    }
+    return {origin, place: {...origin, id: item.id, name: item.name, city: item.kind === 'city' ? item.name : item.city || null,
+      kind: item.kind, province: item.province, municipality: item.municipality || null, county: item.county || null, lat: item.lat, lon: item.lon}};
+  }
+  function noPlace(message, {source, lookup, warning}) {
+    const checked = lookup === 'online' ? 'Sprawdzono aktualny rejestr' : 'Sprawdzono lokalny rejestr';
+    return new Error(message + ' ' + checked + ' (' + source + ').' + (warning ? ' ' + warning : ''));
+  }
+  async function resolveNamedPlace(place, {city, municipality, kind = 'auto', refresh = false} = {}) {
+    const raw = typeof place === 'string' ? place.trim() : '';
+    const invalidScope = [city, municipality].some(value => value !== undefined && (typeof value !== 'string' || !value.trim() || value.length > 120));
+    if (!raw || raw.length > 120 || invalidScope || typeof refresh !== 'boolean' || !['auto','city','district','locality'].includes(kind)) throw new Error('Podaj nazwę miejsca i poprawny rodzaj lokalizacji.');
+    if (kind === 'auto' && /^(?:miasto|mieście|miasta)\s+/iu.test(stripPreposition(raw))) kind = 'city';
+    const identifier = /^PRNG[:\s]+(\d+)$/iu.exec(raw);
+    if (identifier) {
+      const result = await searchPlaces(identifier[1], city, kind, refresh, municipality);
+      if (result.place) return result.place;
+      throw noPlace('Nie znaleziono miejsca o tym identyfikatorze PRNG.', result.origin);
+    }
+    if (kind === 'auto' && !city && !municipality) {
+      const area = localPlace(raw);
+      if (area) return {...area, lookup: 'local', warning: null,
+        source: area.kind === 'airport' ? 'Lokalny wykaz terminali pasażerskich' : 'GUGiK PRG'};
+      if (isKnownCity(raw)) kind = 'city';
+    }
+    const parsed = ['city','locality'].includes(kind) ? {name: raw} : placeParts(raw);
+    const requestedCity = city ? cityName(city) : parsed.city;
+    const district = kind === 'district' || (kind === 'auto' && Boolean(parsed.district || requestedCity));
+    const cityContext = activePlace?.province === host().province() ? activePlace.city : null;
+    const scope = requestedCity || (!municipality && cityContext);
+    if (scope && (district || kind === 'auto')) {
+      const result = await searchPlaces(parsed.name, scope, 'district', refresh, municipality);
+      if (result.place) return result.place;
+      if (parsed.reverse && !city) {
+        const alternate = await searchPlaces(parsed.reverse.name, parsed.reverse.city, 'district', refresh, municipality);
+        if (alternate.place) return alternate.place;
+      }
+      if (district) {
+        throw noPlace('Nie znaleziono dzielnicy lub osiedla „' + parsed.name + '” w mieście ' + scope + '.', result.origin);
+      }
+    }
+    const result = await searchPlaces(parsed.name, requestedCity, district ? 'district' : kind, refresh, municipality);
+    if (result.place) return result.place;
+    const area = municipality ? ' w gminie ' + municipality : '';
+    throw noPlace('Nie znaleziono miejsca „' + parsed.name + '”' + area + '.', result.origin);
   }
   const refType = ref => typeof ref === 'string' && refTypes.find(([pattern]) => pattern.test(ref))?.[1];
   function allowed(item) {
@@ -125,16 +207,32 @@ window.WiciAssistantMap = (() => {
     } else if (app.view() === 'situation') selection = app.selectedCommunication?.();
     const time = analysis?.query?.time;
     const region = app.province();
+    const offeredLayers = window.WiciAssistantCatalog?.discover().layers || [];
     return {view: app.view(), mode: app.mode() || null, publication_day: app.day(), camera: camera(),
+      city: activePlace?.province === region ? activePlace.city || null : null, district: activePlace?.province === region && activePlace.kind === 'district' ? activePlace.name : null,
       province: region || null, province_name: app.geometries.get(region)?.properties?.name || null,
       analysis_time: time ? {mode: time.mode, from: time.filter_range?.from || null, to: time.filter_range?.to || null, cursor_at: analysis.cursorAt || null} : null,
       layers: Object.keys(layers).filter(key => document.getElementById(layers[key])?.checked),
+      active_layers: offeredLayers.filter(layer => layer.enabled).map(({id, name}) => ({id, name})),
       selected_object: allowed(selection) ? {ref: selection.ref, label: selection.label, type: selection.type} : null};
   }
   const frames = [];
+  const searchPages = new Map();
   let followedMap = null, suppressHistory = false, generation = 0, lastOpened = null;
+  let activePlace = null, districtMarker = null;
+  function selectPlace(place) {
+    districtMarker?.remove();
+    districtMarker = null;
+    activePlace = place;
+    if (place?.kind !== 'district') return;
+    const label = document.createElement('span');
+    label.textContent = place.city ? place.name + ' · ' + place.city : place.name;
+    districtMarker = window.L.circleMarker([place.lat, place.lon], {
+      pane: 'markerPane', radius: 5, weight: 2, color: '#ffffff', fillColor: '#146e68', fillOpacity: 1, interactive: false,
+    }).bindTooltip(label, {permanent: true, direction: 'top', offset: [0,-5], className: 'assistant-place-label'}).addTo(host().map());
+  }
   function invalidatePending() {generation++; suppressHistory = false;}
-  function reset() {invalidatePending(); frames.length = 0; lastOpened = null;}
+  function reset() {invalidatePending(); frames.length = 0; searchPages.clear(); lastOpened = null; selectPlace(null);}
   function check(run) {if (run !== generation) throw new Error('Zakończono sesję asystenta.');}
   async function openView(view, run) {
     await host().openView(view, () => check(run));
@@ -145,6 +243,7 @@ window.WiciAssistantMap = (() => {
     const frame = camera();
     if (!frame) return;
     frame.province = host().province();
+    frame.place = activePlace?.province === frame.province ? activePlace : null;
     const previous = frames.at(-1);
     if (!previous || Object.keys(frame).some(key => frame[key] !== previous[key])) {
       frames.push(frame);
@@ -155,6 +254,18 @@ window.WiciAssistantMap = (() => {
     if (map === followedMap) return;
     followedMap = map;
     map.on('movestart', remember);
+    map.on('moveend', () => {
+      if (suppressHistory || !activePlace?.city) return;
+      const center = map.getCenter();
+      // Keep local pans/zoom in city context. For a distant frame, also honor
+      // large municipal envelopes when PRG supplies a city-county geometry.
+      if (map.distance(center, [activePlace.lat, activePlace.lon]) <= 25000) return;
+      for (const [code, feature] of host().geometries) {
+        if (code.length === 4 && Number(code.slice(2)) >= 60 && placeKey(feature.properties.name) === placeKey(activePlace.city)
+            && host().featureBounds(feature).contains(center)) return;
+      }
+      selectPlace(null);
+    });
   }
   function int(value, min, max, label) {
     if (!Number.isInteger(value) || value < min || value > max) throw new Error(label + ' poza zakresem ' + min + '–' + max + '.');
@@ -167,18 +278,23 @@ window.WiciAssistantMap = (() => {
     const map = app.map(); observeMap(map); return map;
   }
   async function showPlace(args, run) {
-    const map = await mapView(run), place = resolvePlace(args.place);
+    const map = await mapView(run);
+    const place = await resolveNamedPlace(args.place, args);
+    check(run);
     const zoom = args.zoom == null ? null : int(args.zoom, 4, 18, 'Powiększenie');
     remember();
     suppressHistory = true;
     try {
       await host().setProvince(place.province, false); check(run);
-      if (zoom !== null || ['airport','city'].includes(place.kind)) {
-        map.setView([place.lat, place.lon], zoom ?? (place.kind === 'airport' ? 13 : 11), {animate: false});
+      const defaultZoom = {airport: 13, city: 11, district: 15, locality: 13}[place.kind];
+      if (zoom !== null || defaultZoom) {
+        map.setView([place.lat, place.lon], zoom ?? defaultZoom, {animate: false});
       }
       else map.fitBounds(host().featureBounds(host().geometries.get(place.code)), {padding: [35, 55], maxZoom: place.kind === 'province' ? 9 : 12, animate: false});
+      selectPlace(place);
     } finally { if (run === generation) suppressHistory = false; }
-    return {place: place.name, ...context()};
+    return {place: place.name, kind: place.kind, id: place.id, municipality: place.municipality || null,
+      county: place.county || null, source: place.source, lookup: place.lookup, warning: place.warning, ...context()};
   }
   async function move(args, run) {
     const map = await mapView(run), steps = int(args.steps ?? 1, 1, 3, 'Liczba kroków'), direction = args.direction;
@@ -188,6 +304,7 @@ window.WiciAssistantMap = (() => {
       try {
         await host().setProvince(frame.province, false); check(run);
         map.setView([frame.lat, frame.lon], frame.zoom, {animate: false});
+        selectPlace(frame.place);
       } finally { if (run === generation) suppressHistory = false; }
     } else if (['zoom_in','zoom_out'].includes(direction)) {
       map.setZoom(Math.max(4, Math.min(18, map.getZoom() + steps * (direction === 'zoom_in' ? 1 : -1))), {animate: false});
@@ -214,12 +331,43 @@ window.WiciAssistantMap = (() => {
     return {ref: item.ref, label: String(item.label).slice(0, 250), type: item.type, source: sourceNames[item.source_id],
       region: item.metadata?.province || null, river: item.metadata?.river || null, published_at: item.published_at || null};
   }
-  async function searchObjects({kind, query, province}) {
-    if (!Object.hasOwn(sources, kind) || typeof query !== 'string' || query.length > 200) throw new Error('Nieprawidłowy typ lub zapytanie do katalogu.');
+  function searchPage(result, search, run) {
+    check(run);
+    const {filters, kind, sourceStatus} = search;
+    if (result.next_cursor) {
+      // The server binds each opaque cursor to the original filters, revision and clock.
+      // Keep several result sets so a user can return to an earlier search in this conversation.
+      searchPages.set(result.next_cursor, search);
+      if (searchPages.size > 32) searchPages.delete(searchPages.keys().next().value);
+    }
+    return {items: result.items.filter(allowed).map(describe), total: result.total, as_of: result.as_of, query: filters.q,
+      source_status: sourceStatus, province: filters.province, more: !!result.next_cursor, next_cursor: result.next_cursor || null, types: filters.types,
+      scope: kind === undefined ? 'Dostępne publiczne obiekty w lokalnym katalogu Analizy. Zapytanie korzysta z już pobranych danych.' : 'Wybrany typ obiektów w katalogu Analizy.'};
+  }
+  async function searchObjects({kind, query, province, cursor}, run) {
+    if (cursor !== undefined) {
+      const search = typeof cursor === 'string' && cursor.length <= 4096 && searchPages.get(cursor);
+      if (!search) throw new Error('Nie znaleziono tej strony wyników w bieżącej rozmowie. Zacznij wyszukiwanie od początku.');
+      if ((query !== undefined && query !== search.input && query !== search.filters.q) ||
+          (kind !== undefined && kind !== search.kind) ||
+          (province !== undefined && province !== search.province && province !== search.filters.province)) {
+        throw new Error('Kursor dotyczy innych filtrów. Do nowego wyszukiwania pomiń kursor.');
+      }
+      try {
+        const result = await host().api('/workspace/query', {...search.filters, cursor});
+        return searchPage(result, search, run);
+      } catch (error) {
+        if (error.status === 409) searchPages.delete(cursor);
+        throw error;
+      }
+    }
+    if ((kind !== undefined && !Object.hasOwn(sources, kind)) || typeof query !== 'string' || query.length > 200) {
+      throw new Error('Nieprawidłowy typ lub zapytanie do katalogu.');
+    }
+    const types = kind === undefined ? Object.keys(sources) : [kind];
     const region = province ? resolvePlace(province).province : host().province();
-    const city = cityNames.get(placeKey(query));
-    const filters = {types: [kind], source_ids: sources[kind], country: 'PL', province: region || null,
-      q: city?.name || query.trim(), page_size: 15};
+    let filters = {types, source_ids: types.flatMap(type => sources[type]), country: 'PL', province: region || null,
+      q: query.trim(), page_size: 15};
     if (kind === 'communication') filters.sort = {field: 'published_at', direction: 'desc'};
     // Acquire the catalogue on demand just as the corresponding map layer does.
     let sourceStatus;
@@ -228,10 +376,23 @@ window.WiciAssistantMap = (() => {
         const response = await host().api(kind === 'hydro_station' ? '/hydro?kind=stations' : '/gios?kind=stations');
         sourceStatus = response.status;
       } catch { sourceStatus = 'error'; }
+      check(run);
     }
-    const result = await host().api('/workspace/query', filters);
-    return {items: result.items.filter(allowed).map(describe), total: result.total, as_of: result.as_of,
-      source_status: sourceStatus, province: region || null, more: !!result.next_cursor};
+    let result = await host().api('/workspace/query', filters);
+    check(run);
+    // A station may be indexed as „Warszawa” while speech used „w Warszawie”.
+    // Read the register only for an unsuccessful catalogue search that could be a place name.
+    if (!result.items.length && filters.q.length <= 120 && /^[\p{L}][\p{L}\s.-]*$/u.test(filters.q)) {
+      let city;
+      try { city = (await searchPlaces(filters.q, null, 'city', false)).place; }
+      catch { /* An ambiguous or unavailable gazetteer does not invalidate the catalogue result. */ }
+      check(run);
+      if (city && normalize(city.name) !== normalize(filters.q)) {
+        filters = {...filters, q: city.name};
+        result = await host().api('/workspace/query', filters);
+      }
+    }
+    return searchPage(result, {filters, kind, sourceStatus, input: query, province}, run);
   }
   async function detailFor(ref) {
     if (!refType(ref)) throw new Error('Wybierz stację środowiskową, jednostkę PRG lub komunikat z katalogu WICI.');
@@ -247,8 +408,10 @@ window.WiciAssistantMap = (() => {
     lastOpened = {ref, label: object.label, type: object.type, source_id: object.source_id};
     if (Number.isFinite(object.latitude) && Number.isFinite(object.longitude)) {
       host().map().setView([object.latitude, object.longitude], 12, {animate: false});
+      selectPlace(null);
     } else if (object.type === 'area' && host().geometries.has(object.native_id)) {
       host().map().fitBounds(host().featureBounds(host().geometries.get(object.native_id)), {padding: [35, 55], animate: false});
+      selectPlace(null);
     }
     const result = describe(object);
     if (communication) {
@@ -316,17 +479,27 @@ window.WiciAssistantMap = (() => {
     const run = generation;
     switch (name) {
       case 'get_map_context': return context();
-      case 'open_view':
-        if (!['situation','analysis','sources'].includes(args.view)) throw new Error('Nieznany widok.');
-        await openView(args.view, run); return context();
+      case 'open_view': {
+        const tabs = Array.from(document.querySelectorAll('nav .tab[data-view]'));
+        const tab = tabs.find(item => item.dataset.view === args.view);
+        if (!tab || tab.disabled || tab.getAttribute('aria-disabled') === 'true' || tab.closest('[hidden], [inert], [aria-hidden="true"]')) {
+          throw new Error('Brak dostępnej zakładki o tym identyfikatorze. Sprawdź widoki w katalogu WICI.');
+        }
+        await openView(tab.dataset.view, run);
+        return context();
+      }
       case 'show_place': return showPlace(args, run);
       case 'move_map': return move(args, run);
       case 'set_layer': return setLayer(args, run);
-      case 'search_objects': return searchObjects(args);
+      case 'search_objects': return searchObjects(args, run);
       case 'open_object': return openObject(args, run);
       case 'station_readings': return stationReadings(args);
       default: throw new Error('Nieznane polecenie mapy.');
     }
   }
-  return {context, execute, resolvePlace, observeMap, invalidatePending, reset};
+  document.addEventListener?.('wici:regionchange', () => {
+    if (!suppressHistory && activePlace && activePlace.province !== host().province()) selectPlace(null);
+  });
+  const layerId = key => Object.hasOwn(layers, key) ? layers[key] : null;
+  return {context, execute, resolvePlace, resolveNamedPlace, observeMap, invalidatePending, reset, layerId};
 })();

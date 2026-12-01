@@ -8,19 +8,32 @@ window.WiciAssistantTools = (() => {
     functions.push({type: 'function', name, description,
       parameters: {type: 'object', additionalProperties: false, properties, required}});
   }
-  define('get_map_context', 'Odczytaj rzeczywisty widok, region, warstwy i wybrany obiekt WICI.');
-  define('open_view', 'Otwórz zakładkę aplikacji.', {view: choice('situation', 'analysis', 'sources')}, ['view']);
-  define('show_place', 'Ustaw obszar danych lub przybliż na mapie nazwane miejsce w Polsce.',
-    {place: phrase('Nazwa miejscowości, powiatu lub województwa'), zoom: integer(4, 18)}, ['place']);
+  define('get_map_context', 'Odczytaj rzeczywisty widok, zaznaczone miasto i dzielnicę, region, warstwy i wybrany obiekt WICI.');
+  define('discover_wici', 'Sprawdź, co WICI udostępnia teraz. Zwraca widoki, warstwy, powiązane narzędzia i informacje o źródłach. Pomiń query, aby przejrzeć katalog.',
+    {query: phrase('Opcjonalna nazwa warstwy, źródła lub funkcji')});
+  define('inspect_layer', 'Odczytaj aktualny stan, dane widoczne w panelu i dostępne opcje warstwy. Jeśli lista jest długa, filtruj opcje po nazwie lub wartości.',
+    {id: phrase('Identyfikator warstwy z discover_wici'), query: phrase('Szukany tekst, np. numer linii autobusowej'),
+      option_offset: {type: 'integer', minimum: 0, maximum: 2147483647, description: 'Dla kolejnej strony opcji przekaż next_option_offset i zachowaj query.'}}, ['id']);
+  define('set_layer_option', 'Ustaw opcję poznaną przez inspect_layer, np. miasto, linię lub godzinę. Przy zmianie miasta ponownie odczytaj listę linii.',
+    {id: phrase('Identyfikator warstwy'), control: phrase('Identyfikator kontrolki z inspect_layer'),
+      value: {type: 'string', maxLength: 200, description: 'Wartość lub nazwa opcji, data YYYY-MM-DD, tekst wyszukiwania lub wartość suwaka.'}}, ['id', 'control', 'value']);
+  define('run_layer_action', 'Uruchom dostępną akcję warstwy, np. wyszukanie obserwacji w bieżącym kadrze. Następnie sprawdź stan i wyniki przez inspect_layer.',
+    {id: phrase('Identyfikator warstwy'), action: phrase('Identyfikator akcji z inspect_layer')}, ['id', 'action']);
+  define('open_view', 'Otwórz zakładkę aplikacji.', {view: phrase('Identyfikator widoku z discover_wici')}, ['view']);
+  define('show_place', 'Znajdź i przybliż nazwane miejsce w Polsce. Dla dzielnicy lub osiedla użyj kind=district. Jeśli miasto wynika z poprzedniego wyboru, aplikacja pamięta je sama.',
+    {place: phrase('Nazwa miejsca, np. Wałbrzych albo Podzamcze'), city: phrase('Miasto nadrzędne dla części miasta'),
+      municipality: phrase('Opcjonalna nazwa gminy do rozróżnienia miejsc o tej samej nazwie'),
+      kind: choice('auto', 'city', 'district', 'locality'), zoom: integer(4, 18),
+      refresh: {type: 'boolean', description: 'Wymuś nowy odczyt rejestru online pomimo niedawnego zapytania.'}}, ['place']);
   define('move_map', 'Przesuń, przybliż albo oddal mapę 2D lub wróć do poprzedniego kadru.',
     {direction: choice('north', 'south', 'east', 'west', 'zoom_in', 'zoom_out', 'back'), steps: integer(1, 3)}, ['direction']);
   define('set_layer', 'Włącz lub wyłącz wskazaną warstwę mapy Sytuacji.',
-    {layer: choice('communications', 'water_stations', 'hydro_warnings', 'air_quality', 'rain_radar',
-      'rain', 'wind', 'lightning', 'floods', 'fire_risk', 'fires', 'traffic', 'road_incidents', 'buses', 'trains', 'aircraft'),
+    {layer: phrase('Identyfikator lub jednoznaczna nazwa z discover_wici. Dla pasażerskich rejsów użyj aircraft.'),
     enabled: {type: 'boolean'}}, ['layer', 'enabled']);
-  define('search_objects', 'Wyszukaj w katalogu Analizy i odczytaj identyfikatory obiektów.',
+  define('search_objects', 'Przeszukaj rzeczywiste obiekty w Analizie po nazwie. Do nowego wyszukiwania podaj query. Pomiń kind przy ogólnym pytaniu. Wskaż rodzaj stacji, aby pobrać także jej aktualny katalog. Do pobrania kolejnej strony wystarczy cursor.',
     {kind: choice('hydro_station', 'air_quality_station', 'communication', 'area'),
-      query: {type: 'string', maxLength: 200}, province: phrase('Opcjonalne województwo')}, ['kind', 'query']);
+      query: {type: 'string', maxLength: 200}, province: phrase('Opcjonalne województwo'),
+      cursor: {type: 'string', minLength: 1, maxLength: 4096, description: 'next_cursor z poprzedniej strony wyników.'}});
   define('open_object', 'Zaznacz znaleziony obiekt w Analizie i otwórz jego kartę.',
     {ref: phrase('Identyfikator z katalogu lub kontekstu widoku')}, ['ref']);
   define('station_readings', 'Pobierz rzeczywiste pomiary stacji i ich zmianę w podanym przedziale. Sprawdź daty, jednostki i braki.',
@@ -66,32 +79,50 @@ window.WiciAssistantTools = (() => {
     if (!tool) throw new Error('WICI nie obsługuje tego polecenia.');
     validate(tool.parameters, args);
     const map = window.WiciAssistantMap, flights = window.WiciAssistantFlights;
+    const catalog = window.WiciAssistantCatalog;
+    if (name === 'discover_wici') return catalog.discover(args);
+    if (name === 'inspect_layer') return catalog.inspectLayer(args);
+    if (name === 'set_layer_option' || name === 'run_layer_action') {
+      const result = await (name === 'set_layer_option' ? catalog.selectOption(args, isActive) : catalog.runAction(args, isActive));
+      if (isActive()) leaveMapDialog();
+      return result;
+    }
     if (name === 'get_map_context') return {...map.context(),
       flight: {...flights.context(), enabled: !!window.document?.getElementById('aircraft-enabled')?.checked},
       dialog: window.document?.querySelector('dialog[open]')?.id || null};
-    if (name === 'set_layer' && args.layer === 'aircraft') {
-      leaveMapDialog();
-      await map.execute('open_view', {view: 'situation'});
-      if (!isActive()) throw new Error('Rozmowa została zakończona.');
-      return args.enabled ? flights.list({scope: 'viewport'}) : flights.hide();
+    if (name === 'set_layer') {
+      if (['aircraft', 'aircraft-enabled'].includes(args.layer)) {
+        leaveMapDialog();
+        await map.execute('open_view', {view: 'situation'});
+        if (!isActive()) throw new Error('Rozmowa została zakończona.');
+        return args.enabled ? flights.list({scope: 'viewport'}) : flights.hide();
+      }
+      const result = await catalog.setLayer({id: map.layerId(args.layer) || args.layer, enabled: args.enabled}, isActive);
+      if (isActive()) leaveMapDialog();
+      return result;
     }
     if (name === 'control_flight') {
       const {place, offset_seconds, action} = args;
       if ((action === 'replay_seek') !== (offset_seconds !== undefined)) throw new Error('Dla przewijania podaj sekundę od początku zapisu.');
       if ((action === 'replay_focus') !== (place !== undefined)) throw new Error('Dla zbliżenia w odtwarzaczu podaj nazwę miejsca.');
-      if (place) return flights.control({action, ref: args.ref, center: map.resolvePlace(place)});
+      if (place) {
+        const center = await map.resolveNamedPlace(place);
+        if (!isActive()) throw new Error('Polecenie zostało przerwane.');
+        return flights.control({action, ref: args.ref, center});
+      }
       return flights.control(args);
     }
     if (name !== 'list_flights') {
       const result = await map.execute(name, args);
-      if (isActive() && ['open_view', 'show_place', 'move_map', 'set_layer', 'open_object'].includes(name)) leaveMapDialog();
+      if (isActive() && ['open_view', 'show_place', 'move_map', 'open_object'].includes(name)) leaveMapDialog();
       return result;
     }
     const {scope, place, radius_km, limit} = args;
     if (scope === 'radius' && !radius_km) throw new Error('Podaj promień w kilometrach.');
     if (scope !== 'radius' && radius_km !== undefined) throw new Error('Promień wymaga wyboru zakresu radius.');
     if (scope === 'viewport' && place) throw new Error('Wybierz zakres region lub radius dla nazwanego miejsca.');
-    const center = place ? map.resolvePlace(place) : null;
+    const center = place ? await map.resolveNamedPlace(place) : null;
+    if (!isActive()) throw new Error('Polecenie zostało przerwane.');
     if (place && !center) throw new Error('Nie znaleziono miejsca.');
     if (scope === 'region' && place && !['province', 'country'].includes(center.kind)) throw new Error('Dla miasta użyj promienia lub bieżącego kadru mapy.');
     leaveMapDialog();

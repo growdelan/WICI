@@ -29,6 +29,8 @@ from wici.imagery import ImageryService, ImageryUnavailable
 from wici.lightning import LightningService, LightningUnavailable
 from wici.meteors import FEATURED_NIGHT, MeteorService, MeteorUnavailable
 from wici.moving_ingestion import MovingIngestion
+from wici.places import PlaceLookup
+from wici.places import router as places_router
 from wici.position_quality import PositionQuality
 from wici.radar import RadarService, RadarUnavailable
 from wici.replay_requests import ReplayRequests
@@ -80,6 +82,7 @@ def create_app(demo=False, root=ROOT, config=None, client=None):
             network = client or httpx.AsyncClient(timeout=config.timeout_seconds,follow_redirects=False,
                 headers={'User-Agent':'WICI-local/0.1 (private local pilot)'})
             app.state.assistant_client = network
+            app.state.place_lookup = PlaceLookup(network, demo, config.timeout_seconds)
             scheduler = Scheduler(repo,config,network,demo)
             app.state.repo, app.state.scheduler = repo,scheduler
             app.state.effis = EffisService(network, repo.clock, config.timeout_seconds, demo)
@@ -157,6 +160,8 @@ def create_app(demo=False, root=ROOT, config=None, client=None):
             workspace_monitor.start()
             yield
         finally:
+            if hasattr(app.state, 'place_lookup'):
+                await app.state.place_lookup.close()
             if replay_requests:
                 await replay_requests.close()
             if workspace_monitor:
@@ -198,6 +203,7 @@ def create_app(demo=False, root=ROOT, config=None, client=None):
     app.include_router(create_workspace_router())
     app.include_router(create_replay_router(root, demo))
     app.include_router(create_assistant_router(config, demo))
+    app.include_router(places_router)
 
     @app.middleware('http')
     async def security(request,call_next):

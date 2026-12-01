@@ -9,7 +9,7 @@ function tools() {
   const place = {name: 'Kraków', lat: 50.062, lon: 19.937, kind: 'city'};
   const window = {
     WiciAssistantMap: {
-      resolvePlace(value) { return value === place.name ? place : null; },
+      async resolveNamedPlace(value) { return value === place.name ? place : null; },
       async execute(name, args) { calls.push([name, {...args}]); return {ok: true}; },
     },
     WiciAssistantFlights: {
