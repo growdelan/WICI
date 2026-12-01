@@ -86,7 +86,7 @@ window.WiciAssistantCatalog = (() => {
       if (!definition) continue;
       const name = clean(element.dataset.assistantToolLabel);
       if (!matches(terms, id, name, label(element), text(element.querySelector('.rail-label')), definition.description)) continue;
-      const item = {id, name, description: clean(definition.description), available: available(element)};
+      const item = {id, name, description: clean(definition.description), available: available(element.control || element)};
       const state = element.dataset.assistantToolStatus;
       if (state && !item.available) item.status = text(byId(state));
       tools.push(item);

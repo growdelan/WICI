@@ -12,7 +12,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from wici.aircraft import AircraftService
+from wici.aircraft import AircraftService, province_counts
 from wici.assistant import BODY_LIMITS, create_assistant_router
 from wici.buses import CityBusService
 from wici.config import ROOT, Config
@@ -493,6 +493,12 @@ def create_app(demo=False, root=ROOT, config=None, client=None):
         app.state.moving_ingestion.enqueue('aircraft', snapshot)
         await app.state.moving_ingestion.flush(timeout=0.1)
         return JSONResponse(snapshot)
+    @app.get('/api/aircraft/provinces')
+    async def aircraft_provinces(request: Request):
+        if request.headers.get('sec-fetch-site', 'same-origin') != 'same-origin':
+            return JSONResponse({'detail': 'Niedozwolone pochodzenie'}, status_code=403)
+        snapshot = await app.state.aircraft.fetch()
+        return await asyncio.to_thread(province_counts, snapshot)
     @app.get('/api/ukraine')
     async def ukraine(request:Request):
         if (request.headers.get('sec-fetch-site', 'same-origin') != 'same-origin'

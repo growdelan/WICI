@@ -16,11 +16,11 @@ test('catalog reads the real layer panel, observes configuration and uses native
     assert.ok((await run('discover', {query:'Analiza'})).tools.some(tool => tool.id === 'search_objects'));
     const aircraft = page.locator('#aircraft-enabled');
     assert.equal(await aircraft.isChecked(), false);
-    const passengerFlights = await run('discover', {query:'samoloty'});
-    assert.deepEqual(passengerFlights.layers, []);
-    assert.deepEqual(passengerFlights.tools.map(tool => tool.id), ['list_flights']);
-    assert.match(passengerFlights.tools[0].name, /rejsy linii pasażerskich/);
-    assert.equal(passengerFlights.tools[0].available, await aircraft.isEnabled());
+    const airTools = await run('discover', {query:'samoloty'});
+    assert.deepEqual(airTools.layers, []);
+    assert.deepEqual(airTools.tools.map(tool => tool.id).sort(), ['list_flights', 'rank_aircraft_provinces']);
+    assert.match(airTools.tools.find(tool => tool.id === 'list_flights').name, /rejsy linii pasażerskich/);
+    for (const tool of airTools.tools) assert.equal(tool.available, await aircraft.isEnabled());
     assert.equal(await aircraft.isChecked(), false);
     for (const id of ['s2-enabled', 's5p-enabled', 'imagery-enabled', 'radar-enabled', 'osm-enabled']) {
       assert.ok(ids.includes(id), id);

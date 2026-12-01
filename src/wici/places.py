@@ -3,7 +3,6 @@ import asyncio
 import gzip
 import json
 import re
-import unicodedata
 from collections import OrderedDict, defaultdict
 from dataclasses import dataclass
 from difflib import get_close_matches
@@ -17,17 +16,11 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException, Query, Request
 
 from wici.geo import units
-from wici.places_live import LivePlaceError, search_live_places
+from wici.places_live import LivePlaceError, name_key, search_live_places, search_live_street
 
 DATA = Path(__file__).with_name('data') / 'places-pl.json.gz'
 router = APIRouter(prefix='/api/places')
 _load_lock = Lock()
-
-
-def name_key(text: str) -> str:
-    folded = unicodedata.normalize('NFKD', text.casefold().replace('ł', 'l'))
-    letters = ''.join(c for c in folded if not unicodedata.combining(c))
-    return ' '.join(re.findall(r'[a-z0-9]+', letters))
 
 
 def unqualified_name(query: str) -> str:
@@ -164,18 +157,25 @@ class PlaceLookup:
         index = await asyncio.to_thread(local_index)
         if municipality:
             municipality = re.sub(r'^(?:w\s+)?gmin(?:a|ie|y)\s+', '', municipality.strip(), flags=re.IGNORECASE)
-        local = index.search(query, city, kind, municipality)
+        if kind in ('street', 'address'):
+            if not city or not city.strip():
+                raise HTTPException(422, 'Podaj miasto, w którym mam szukać ulicy.')
+            if self.demo:
+                raise HTTPException(503, 'Wyszukiwanie ulic w GUGiK wymaga trybu online.')
+            local = None
+        else:
+            local = index.search(query, city, kind, municipality)
         if self.demo:
             if refresh:
                 local['warning'] = 'W trybie demonstracyjnym dostępna jest lokalna kopia PRNG.'
             return local
 
         # WFS accepts nominative names. The local index also knows Polish cases.
-        names = local['canonical_names']
+        names = local['canonical_names'] if local else []
         queries = (query.strip(),) if query.isdecimal() or not names else tuple(names)
         parents = {p.name for p in index.matches(city, 'city')} if city else set()
         parent = parents.pop() if len(parents) == 1 else city
-        if municipality and local['items']:
+        if municipality and local and local['items']:
             municipality = local['items'][0]['municipality']
         key = (tuple(q.casefold() for q in queries), (parent or '').casefold(), kind, (municipality or '').casefold())
         cached = self.cache.get(key)
@@ -184,6 +184,8 @@ class PlaceLookup:
             return cached[1]
         if key not in self.pending:
             if len(self.pending) >= 8:
+                if local is None:
+                    raise HTTPException(503, 'Wyszukiwarka ulic jest zajęta. Spróbuj ponownie.')
                 return {**local, 'lookup': 'fallback', 'warning': 'Wyszukiwarka online jest zajęta. Pokazano lokalny rejestr.'}
             self.pending[key] = asyncio.create_task(self._fetch(key, queries, parent, kind, municipality, local))
         return await asyncio.shield(self.pending[key])
@@ -191,29 +193,17 @@ class PlaceLookup:
     async def _fetch(self, key, queries, city, kind, municipality, local):
         try:
             try:
-                requests = (search_live_places(self.client, q, city, kind, self.timeout, municipality=municipality)
-                            for q in queries)
-                pages = await asyncio.gather(*requests, return_exceptions=True)
-                for page in pages:
-                    if isinstance(page, BaseException):
-                        raise page
-                result = {**pages[0], 'lookup': 'online'}
-                if len(pages) > 1:
-                    # Interleave homonyms so a very common spelling cannot hide all alternatives.
-                    rows = zip_longest(*(page['items'] for page in pages))
-                    items = [item for row in rows for item in row if item is not None][:15]
-                    total = sum(page['total'] for page in pages)
-                    result.update(items=items, total=total, partial=total > len(items) or any(p['partial'] for p in pages))
-                elif not result['total'] and not local['canonical_names']:
-                    alternate = unqualified_name(queries[0])
-                    if alternate and alternate != queries[0]:
-                        page = await search_live_places(self.client, alternate, city, kind, self.timeout,
-                                                        municipality=municipality)
-                        result = {**page, 'lookup': 'online'}
-                if not result['total']:
-                    result['suggestions'] = local['suggestions']
+                if kind in ('street', 'address'):
+                    try:
+                        result = await search_live_street(self.client, queries[0], city, kind, self.timeout, municipality)
+                    except ValueError as exc:
+                        raise HTTPException(422, str(exc)) from exc
+                else:
+                    result = await self._prng(queries, city, kind, municipality, local)
                 ttl = 600
             except LivePlaceError as exc:
+                if local is None:
+                    raise HTTPException(503, str(exc)) from exc
                 result = {**local, 'lookup': 'fallback', 'warning': str(exc)}
                 ttl = 15
             self.cache[key] = (monotonic() + ttl, result)
@@ -224,11 +214,35 @@ class PlaceLookup:
         finally:
             self.pending.pop(key, None)
 
+    async def _prng(self, queries, city, kind, municipality, local):
+        requests = (search_live_places(self.client, q, city, kind, self.timeout, municipality=municipality)
+                    for q in queries)
+        pages = await asyncio.gather(*requests, return_exceptions=True)
+        for page in pages:
+            if isinstance(page, BaseException):
+                raise page
+        result = {**pages[0], 'lookup': 'online'}
+        if len(pages) > 1:
+            # Interleave homonyms so a very common spelling cannot hide all alternatives.
+            rows = zip_longest(*(page['items'] for page in pages))
+            items = [item for row in rows for item in row if item is not None][:15]
+            total = sum(page['total'] for page in pages)
+            result.update(items=items, total=total, partial=total > len(items) or any(p['partial'] for p in pages))
+        elif not result['total'] and not local['canonical_names']:
+            alternate = unqualified_name(queries[0])
+            if alternate and alternate != queries[0]:
+                page = await search_live_places(self.client, alternate, city, kind, self.timeout,
+                                                municipality=municipality)
+                result = {**page, 'lookup': 'online'}
+        if not result['total']:
+            result['suggestions'] = local['suggestions']
+        return result
+
 
 @router.get('/search')
 async def search_places(request: Request, q: str = Query(min_length=1, max_length=120),
                         city: str | None = Query(None, max_length=120),
-                        kind: Literal['auto', 'city', 'district', 'locality'] = 'auto', refresh: bool = False,
+                        kind: Literal['auto', 'city', 'district', 'locality', 'street', 'address'] = 'auto', refresh: bool = False,
                         municipality: str | None = Query(None, min_length=1, max_length=120)):
     if (request.headers.get('sec-fetch-site', 'same-origin') != 'same-origin'
             or request.headers.get('origin') not in (None, str(request.base_url).rstrip('/'))):

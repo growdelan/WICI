@@ -130,7 +130,8 @@ window.WiciAssistantMap = (() => {
     if ((result.total ?? items.length) > 1 || items.length > 1) {
       const labels = items.map(item =>
         [item.name, item.city !== item.name && item.city, item.municipality && 'gm. ' + item.municipality,
-          item.county && 'pow. ' + item.county, item.province_name, item.id && 'PRNG ' + item.id].filter(Boolean).join(', '));
+          item.county && 'pow. ' + item.county, item.province_name,
+          item.id && (['street','address'].includes(kind) ? item.id : 'PRNG ' + item.id)].filter(Boolean).join(', '));
       const total = result.total ?? items.length;
       const more = total > items.length ? ' Pokazano pierwsze ' + items.length + ' wyników. Podanie nazwy gminy zawęzi wyszukiwanie w całym rejestrze.' : '';
       throw new Error('Nazwa jest niejednoznaczna. Doprecyzuj miasto lub gminę. Liczba dopasowań: ' +
@@ -138,7 +139,7 @@ window.WiciAssistantMap = (() => {
     }
     const item = items[0];
     if (!item) return {origin, place: null};
-    if (!['city','district','locality'].includes(item.kind) || !item.name || !Number.isFinite(item.lat) ||
+    if (!['city','district','locality','street','address'].includes(item.kind) || !item.name || !Number.isFinite(item.lat) ||
         !Number.isFinite(item.lon) || !/^\d{2}$/.test(item.province) || (kind !== 'auto' && kind !== item.kind)) {
       throw new Error('Brak poprawnego położenia dla podanego miejsca.');
     }
@@ -153,7 +154,7 @@ window.WiciAssistantMap = (() => {
   async function resolveNamedPlace(place, {city, municipality, kind = 'auto', refresh = false} = {}) {
     const raw = typeof place === 'string' ? place.trim() : '';
     const invalidScope = [city, municipality].some(value => value !== undefined && (typeof value !== 'string' || !value.trim() || value.length > 120));
-    if (!raw || raw.length > 120 || invalidScope || typeof refresh !== 'boolean' || !['auto','city','district','locality'].includes(kind)) throw new Error('Podaj nazwę miejsca i poprawny rodzaj lokalizacji.');
+    if (!raw || raw.length > 120 || invalidScope || typeof refresh !== 'boolean' || !['auto','city','district','locality','street','address'].includes(kind)) throw new Error('Podaj nazwę miejsca i poprawny rodzaj lokalizacji.');
     if (kind === 'auto' && /^(?:miasto|mieście|miasta)\s+/iu.test(stripPreposition(raw))) kind = 'city';
     const identifier = /^PRNG[:\s]+(\d+)$/iu.exec(raw);
     if (identifier) {
@@ -172,6 +173,15 @@ window.WiciAssistantMap = (() => {
     const district = kind === 'district' || (kind === 'auto' && Boolean(parsed.district || requestedCity));
     const cityContext = activePlace?.province === host().province() ? activePlace.city : null;
     const scope = requestedCity || (!municipality && cityContext);
+    if (kind === 'auto' && /\s\d+[a-z]?(?:[-/]\d+[a-z]?)?$/iu.test(parsed.name)) kind = 'address';
+    if (kind === 'auto' && /^ul(?:\.|ic[aeęyą])\s/iu.test(parsed.name)) kind = 'street';
+    if (kind === 'address' || kind === 'street') {
+      if (!scope) throw new Error('W którym mieście szukać tej ulicy?');
+      const result = await searchPlaces(parsed.name, scope, kind, refresh, municipality);
+      if (result.place) return result.place;
+      throw noPlace('Brak potwierdzenia ' + (kind === 'address' ? 'adresu' : 'ulicy') +
+        ' „' + parsed.name + '” w miejscowości ' + scope + '.', result.origin);
+    }
     if (scope && (district || kind === 'auto')) {
       const result = await searchPlaces(parsed.name, scope, 'district', refresh, municipality);
       if (result.place) return result.place;
@@ -212,6 +222,7 @@ window.WiciAssistantMap = (() => {
     const offeredLayers = window.WiciAssistantCatalog?.discover().layers || [];
     return {view: app.view(), mode: app.mode() || null, publication_day: app.day(), camera: camera(),
       city: activePlace?.province === region ? activePlace.city || null : null, district: activePlace?.province === region && activePlace.kind === 'district' ? activePlace.name : null,
+      street_or_address: activePlace?.province === region && ['street','address'].includes(activePlace?.kind) ? activePlace.name : null,
       province: region || null, province_name: app.geometries.get(region)?.properties?.name || null,
       analysis_time: time ? {mode: time.mode, from: time.filter_range?.from || null, to: time.filter_range?.to || null, cursor_at: analysis.cursorAt || null} : null,
       layers: Object.keys(layers).filter(key => document.getElementById(layers[key])?.checked),
@@ -226,7 +237,7 @@ window.WiciAssistantMap = (() => {
     districtMarker?.remove();
     districtMarker = null;
     activePlace = place;
-    if (place?.kind !== 'district') return;
+    if (!['district','street','address'].includes(place?.kind)) return;
     const label = document.createElement('span');
     label.textContent = place.city ? place.name + ' · ' + place.city : place.name;
     districtMarker = window.L.circleMarker([place.lat, place.lon], {
@@ -288,7 +299,7 @@ window.WiciAssistantMap = (() => {
     suppressHistory = true;
     try {
       await host().setProvince(place.province, false); check(run);
-      const defaultZoom = {airport: 13, city: 11, district: 15, locality: 13}[place.kind];
+      const defaultZoom = {airport: 13, city: 11, district: 15, locality: 13, street: 16, address: 18}[place.kind];
       if (zoom !== null || defaultZoom) {
         map.setView([place.lat, place.lon], zoom ?? defaultZoom, {animate: false});
       }

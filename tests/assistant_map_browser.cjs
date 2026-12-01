@@ -77,3 +77,36 @@ test('spoken-command tools drive the real map and read the seeded local station 
     assert.deepEqual(env.errors, []); assert.deepEqual(env.external, []);
   } finally {await env.close();}
 });
+
+test('house number and national ranking select verified map frames', {timeout: 60000}, async () => {
+  const env = await setup(8);
+  try {
+    const run = (name, args) => env.page.evaluate(([tool, input]) => window.WiciAssistantTools.execute(tool, input), [name, args]);
+    await run('show_place', {place: 'Wałbrzych', kind: 'city'});
+    await env.page.route('**/api/places/search?**', route => {
+      const params = new URL(route.request().url()).searchParams;
+      assert.equal(params.get('kind'), 'address');
+      assert.equal(params.get('city'), 'Wałbrzych');
+      const items = params.get('q') === 'Forteczna 16' ? [{kind:'address', name:'Forteczna 16', city:'Wałbrzych',
+        province:'02', lat:50.82286, lon:16.28279}] : [];
+      return route.fulfill({json:{source:'GUGiK UUG', lookup:'online', total:items.length, items}});
+    });
+    const address = await run('show_place', {place:'Forteczna 16', kind:'address'});
+    assert.equal(address.street_or_address, 'Forteczna 16');
+    assert.deepEqual(address.camera, {lat:50.82286, lon:16.28279, zoom:18});
+    await assert.rejects(run('show_place', {place:'Forteczna 99999', kind:'address'}), /Brak potwierdzenia/);
+    const leader = {code:'14',name:'mazowieckie',count:3};
+    let leaders = [leader,{code:'02',name:'dolnośląskie',count:3}];
+    await env.page.route('**/api/aircraft/provinces', route => route.fulfill({json:{ok:true, leaders}}));
+    const rank = show_leader => run('rank_aircraft_provinces', {show_leader});
+    assert.equal((await rank(true)).shown, false);
+    leaders = [leader];
+    assert.equal((await rank(false)).shown, false);
+    assert.deepEqual((await run('get_map_context', {})).camera, address.camera);
+    assert.equal((await rank(true)).shown, true);
+    assert.equal(await env.page.locator('#province').inputValue(), '14');
+    const restored = await run('move_map', {direction:'back'});
+    assert.equal(restored.street_or_address, 'Forteczna 16');
+    assert.deepEqual(restored.camera, address.camera);
+  } finally {await env.close();}
+});

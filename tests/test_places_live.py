@@ -117,3 +117,30 @@ async def test_one_deadline_for_whole_lookup():
         return httpx.Response(200, content=features())
     with pytest.raises(LivePlaceError):
         await search(stalled, timeout=.01)
+
+
+async def test_street_lookup_checks_city_street_and_exact_building_number():
+    from wici.places_live import STREET_URL, search_live_street
+
+    point = {'city': 'Wałbrzych', 'street': 'Forteczna', 'number': '16', 'teryt': '026501',
+             'simc': '0983681', 'ulic': '05133', 'x': '308681.33', 'y': '331954.58'}
+    queries = []
+    def reply(request):
+        assert str(request.url).split('?')[0] == STREET_URL
+        address = request.url.params['address']
+        queries.append(address)
+        rows = [point, {**point, 'city': 'Wałcz'}, {**point, 'number': '16A'},
+                {**point, 'street': 'Nowa Forteczna'}] if 'Forteczna' in address else []
+        return httpx.Response(200, json={'type': 'address', 'found objects': 15, 'returned objects': len(rows),
+                                         'results': {str(i): row for i, row in enumerate(rows)}})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(reply)) as client:
+        result = await search_live_street(client, 'ulicę Forteczną 16', 'Wałbrzych', 'address', 3)
+        assert queries == ['Wałbrzych, Forteczną 16', 'Wałbrzych, Forteczna 16']
+        item, = result['items']
+        assert item['name'] == 'Forteczna 16' and item['kind'] == 'address'
+        assert (item['lat'], item['lon']) == pytest.approx((50.82286, 16.28279), abs=.00002)
+        absent = await search_live_street(client, 'Forteczna 160', 'Wałbrzych', 'address', 3)
+        assert absent['total'] == 0
+        street = await search_live_street(client, 'Forteczna', 'Wałbrzych', 'street', 3)
+        assert street['total'] == 0

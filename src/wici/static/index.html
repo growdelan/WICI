@@ -78,7 +78,7 @@
     <details class="day-context"><summary>O tym widoku</summary><p id="day-note" class="muted"></p></details>
   </aside>
   <section class="map-panel" aria-label="Mapa obszarów publikacji">
-    <div id="map" tabindex="0" aria-label="Interaktywna mapa sytuacji" data-assistant-tool="show_place" data-assistant-tool-label="Wyszukaj miejsca, miasta i dzielnice na mapie"></div>
+    <div id="map" tabindex="0" aria-label="Interaktywna mapa sytuacji" data-assistant-tool="show_place" data-assistant-tool-label="Wyszukaj miejscowości, dzielnice, ulice i adresy na mapie"></div>
     <div id="meteor-night-map-prompt" hidden><span role="status">Wskaż na mapie miejsce obserwacji nieba.</span><button id="meteor-night-pick-center" type="button">Użyj środka mapy</button><button id="meteor-night-pick-cancel" type="button">Anuluj</button></div>
     <div id="atlas3d-scene" aria-label="Mapa 3D terenu, budynków i drzew" hidden></div>
     <button id="atlas3d-toggle" type="button" aria-pressed="false" aria-controls="atlas3d-scene">Widok 3D</button>
@@ -330,7 +330,7 @@
   <small>Zobacz, kiedy i na jakiej wysokości przeleciały meteory nad Polską. Noc 4/5 listopada 2026 r. jest zapisana lokalnie.</small>
 </div></details>
 <details class="layer-group"><summary>Lotnictwo</summary><div class="layer-group-body"><section class="aircraft-controls" aria-label="Samoloty nad Polską">
-<label class="check"><input type="checkbox" id="aircraft-enabled" data-assistant-tool="list_flights" data-assistant-tool-label="Wyszukiwanie samolotów — rozpoznane rejsy linii pasażerskich" data-assistant-tool-status="aircraft-status"> <strong>Samoloty</strong></label>
+<label class="check" data-assistant-tool="rank_aircraft_provinces" data-assistant-tool-label="Samoloty według województw i województwo z największą liczbą samolotów" data-assistant-tool-status="aircraft-status"><input type="checkbox" id="aircraft-enabled" data-assistant-tool="list_flights" data-assistant-tool-label="Wyszukiwanie samolotów — rozpoznane rejsy linii pasażerskich" data-assistant-tool-status="aircraft-status"> <strong>Samoloty</strong></label>
 <p>Pomarańczowe: oznaczone jako wojskowe w adsb.fi. Niebieskie: pozostałe.</p>
 <button id="flight-replay-open" type="button">Otwórz zapisany lot z radarem w 3D</button>
 <form id="aircraft-replay-form" class="aircraft-replay-form">

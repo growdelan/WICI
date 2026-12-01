@@ -20,10 +20,10 @@ window.WiciAssistantTools = (() => {
   define('run_layer_action', 'Uruchom dostępną akcję warstwy, np. wyszukanie obserwacji w bieżącym kadrze. Następnie sprawdź stan i wyniki przez inspect_layer.',
     {id: phrase('Identyfikator warstwy'), action: phrase('Identyfikator akcji z inspect_layer')}, ['id', 'action']);
   define('open_view', 'Otwórz zakładkę aplikacji.', {view: phrase('Identyfikator widoku z discover_wici')}, ['view']);
-  define('show_place', 'Znajdź i przybliż nazwane miejsce w Polsce. Dla dzielnicy lub osiedla użyj kind=district. Jeśli miasto wynika z poprzedniego wyboru, aplikacja pamięta je sama.',
-    {place: phrase('Nazwa miejsca, np. Wałbrzych albo Podzamcze'), city: phrase('Miasto nadrzędne dla części miasta'),
+  define('show_place', 'Znajdź i przybliż miejsce w Polsce. Dla dzielnicy użyj district, dla ulicy street, dla ulicy z numerem budynku address. Przy kolejnym poleceniu można korzystać z miasta na mapie.',
+    {place: phrase('Nazwa miejsca lub ulica w formie podstawowej, z numerem budynku dla adresu'), city: phrase('Miejscowość dla ulicy, adresu lub dzielnicy'),
       municipality: phrase('Opcjonalna nazwa gminy do rozróżnienia miejsc o tej samej nazwie'),
-      kind: choice('auto', 'city', 'district', 'locality'), zoom: integer(4, 18),
+      kind: choice('auto', 'city', 'district', 'locality', 'street', 'address'), zoom: integer(4, 18),
       refresh: {type: 'boolean', description: 'Wymuś nowy odczyt rejestru online pomimo niedawnego zapytania.'}}, ['place']);
   define('move_map', 'Przesuń, przybliż albo oddal mapę 2D lub wróć do poprzedniego kadru.',
     {direction: choice('north', 'south', 'east', 'west', 'zoom_in', 'zoom_out', 'back'), steps: integer(1, 3)}, ['direction']);
@@ -39,6 +39,8 @@ window.WiciAssistantTools = (() => {
   define('station_readings', 'Pobierz rzeczywiste pomiary stacji i ich zmianę w podanym przedziale. Sprawdź daty, jednostki i braki.',
     {ref: phrase('Identyfikator stacji z katalogu lub bieżącego wyboru'), metric: phrase('IMGW: water_level, discharge lub temperature. GIOŚ: nazwa parametru z katalogu czujników.'),
       sensor_id: phrase('Identyfikator czujnika GIOŚ'), hours: integer(1, 336)}, ['ref']);
+  define('rank_aircraft_provinces', 'Porównaj liczbę samolotów we wszystkich województwach według jednego aktualnego odczytu WICI. Zwraca liczebności, liderów, źródło i czas. Przy poleceniu pokazania lidera ustaw show_leader na true.',
+    {show_leader: {type: 'boolean', description: 'Przybliż województwo z największą liczbą obserwacji, jeśli lider jest jeden.'}}, ['show_leader']);
   define('list_flights', 'Pokaż świeże, rozpoznane rejsy linii cywilnych w Polsce. Użyj viewport dla obecnej mapy, region dla województwa, radius dla okolicy miasta lub lotniska. Wyniki według odległości od środka.',
     {scope: choice('viewport', 'region', 'radius'), place: phrase('Nazwa województwa dla region lub środka dla radius'),
       radius_km: integer(1, 300), limit: integer(1, 15)}, ['scope']);
@@ -82,6 +84,14 @@ window.WiciAssistantTools = (() => {
     const catalog = window.WiciAssistantCatalog;
     if (name === 'discover_wici') return catalog.discover(args);
     if (name === 'inspect_layer') return catalog.inspectLayer(args);
+    if (name === 'rank_aircraft_provinces') {
+      const result = await window.WiciAssistantMapHost.api('/aircraft/provinces');
+      if (!isActive()) throw new Error('Rozmowa została zakończona.');
+      if (!args.show_leader || !result.ok || result.leaders.length !== 1) return {...result, shown: false};
+      const frame = await map.execute('show_place', {place: result.leaders[0].code});
+      if (isActive()) leaveMapDialog();
+      return {...result, shown: frame.province === result.leaders[0].code};
+    }
     if (name === 'set_layer_option' || name === 'run_layer_action') {
       const result = await (name === 'set_layer_option' ? catalog.selectOption(args, isActive) : catalog.runAction(args, isActive));
       if (isActive()) leaveMapDialog();
