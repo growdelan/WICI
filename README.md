@@ -30,7 +30,7 @@ Opcjonalna warstwa NEPTUN rozszerza widok o Ukrainę: obszary alarmów oraz doni
 
 W **Analizie → Filtry → Kraj: Ukraina** dostępne są regiony, karty alarmów oraz porównanie do pięciu regionów na wspólnej mapie i osi czasu. Osobny przełącznik **Rejestruj historię alarmów Ukrainy** buduje lokalne archiwum od chwili włączenia; luki w odczytach pozostają widoczne. [Historia alarmów i porównanie regionów](docs/ukraine.md#analiza-historia-alarmów-i-porównanie-regionów-v0320).
 
-Pozwala sprawdzić informacje dla wybranego dnia i województwa, otworzyć pełną zapisaną treść oraz przejrzeć historię zmian komunikatu. Dane i historia pozostają na Twoim komputerze. Aplikacja nie wymaga konta WICI ani klucza do modelu AI.
+WICI pozwala sprawdzić informacje dla wybranego dnia i województwa, otworzyć zapisaną treść i przejrzeć historię zmian komunikatu. Podstawowe funkcje działają lokalnie bez konta WICI i klucza OpenAI. Opcjonalny [asystent głosowy](#asystent-głosowy) pozwala sterować mapą i zadawać pytania o dane po polsku.
 
 To pomocniczy przegląd publikacji: nie zapewnia pełnego obrazu sytuacji i nie zastępuje oficjalnych ostrzeżeń ani służb alarmowych.
 
@@ -138,6 +138,25 @@ WICI zapisuje wybrane obiekty w lokalnej bazie także po wyłączeniu warstwy lu
 Włącz **„Warstwy mapy → Ukraina → Ukraina — alerty NEPTUN”**. Widok obejmie Polskę i Ukrainę, pokaże granice obwodów i obszary alarmów. Osobne oznaczenia przedstawiają doniesienia o dronach, rakietach i innych zagrożeniach; kliknięcie pokazuje dostępne szczegóły i czas. Dane są bieżące, niezależne od dnia publikacji i województwa. Przycisk „Pokaż Polskę i Ukrainę” przywraca wspólny widok.
 
 Klucz i rejestracja nie są potrzebne. Pobieranie odbywa się tylko przy włączonej warstwie na widocznej mapie. NEPTUN jest agregatorem z niepełnym pokryciem i możliwymi opóźnieniami; doniesienie nie potwierdza uderzenia, a brak wpisu nie oznacza bezpieczeństwa. Obowiązują oficjalne sygnały alarmowe. Demo pokazuje jawny brak danych tej warstwy. Wyłączenie integracji w konfiguracji: `[sources.ukraine] enabled = false`. [Badanie API, znaczenie oznaczeń i ograniczenia](docs/ukraine.md).
+
+## Asystent głosowy
+
+Uruchom WICI w trybie zwykłym. W górnym pasku wybierz **Asystent**, wklej klucz projektu OpenAI z dostępem do modelu `gpt-realtime-2.1` i wybierz **Użyj klucza**. Klucz wpisany w panelu pozostaje w pamięci lokalnego serwera do wybrania **Usuń klucz z pamięci** lub zatrzymania WICI. Następnie wybierz **Rozpocznij rozmowę** i zezwól przeglądarce na dostęp do mikrofonu. Przycisk **Wycisz** odcina dźwięk mikrofonu, a **Zakończ** lub zamknięcie panelu rozłącza sesję. Panel pozostaje dostępny także w widoku lotu 3D.
+
+Przykładowe polecenia w jednej rozmowie
+
+- „Pokaż Dolny Śląsk, włącz wodowskazy i przybliż Kłodzko”. Potem „Znajdź wodowskaz w Kłodzku i sprawdź, jak zmienił się stan wody w ostatnich 24 godzinach”. Analiza korzysta z dostępnych próbek, podaje czas i jednostkę.
+- „Pokaż rejsy w promieniu 30 kilometrów od Krakowa”. Potem „Wybierz pierwszy i podążaj za nim w 3D”, „Oddal kamerę” lub „Wróć do mapy”. Lista obejmuje świeże pozycje, które WICI potrafi przypisać do obsługiwanych linii pasażerskich. Podążanie wymaga wysokości i pozycji z ostatnich 30 sekund.
+- „Odtwórz ostatni odcinek tego rejsu”. Gdy zapis jest dostępny, możesz powiedzieć „Pokaż całą trasę” lub „Przybliż lotnisko w Balicach”. Jeśli brakuje zapisu, polecenie „Zbieraj od teraz” wykorzystuje funkcję rejestrowania dostępną w odtwarzaczu.
+
+Aby zachować klucz między uruchomieniami, ustaw zmienną środowiskową `OPENAI_API_KEY` przed startem albo dodaj poniższą sekcję do lokalnego pliku `config.local.toml`.
+
+```toml
+[assistant]
+api_key = "TWÓJ_KLUCZ_API_OPENAI"
+```
+
+Rozmowa wymaga internetu. OpenAI otrzymuje dźwięk i wyniki wywołanych poleceń, np. pomiary wybranej stacji. Opłaty nalicza projekt API według użycia. Odczyt konfiguracji i otwarcie panelu odbywają się lokalnie. Tryb demonstracyjny pozostaje offline. [Model i cennik](https://developers.openai.com/api/docs/models/gpt-realtime-2.1) · [Połączenie głosowe WebRTC](https://developers.openai.com/api/docs/guides/realtime-webrtc)
 
 ## Konfiguracja i klucze API
 

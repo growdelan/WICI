@@ -13,6 +13,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from wici.aircraft import AircraftService
+from wici.assistant import create_assistant_router
 from wici.buses import CityBusService
 from wici.config import ROOT, Config
 from wici.demo import DEMO_NOW, seed
@@ -78,6 +79,7 @@ def create_app(demo=False, root=ROOT, config=None, client=None):
             app.state.station_history = station_history
             network = client or httpx.AsyncClient(timeout=config.timeout_seconds,follow_redirects=False,
                 headers={'User-Agent':'WICI-local/0.1 (private local pilot)'})
+            app.state.assistant_client = network
             scheduler = Scheduler(repo,config,network,demo)
             app.state.repo, app.state.scheduler = repo,scheduler
             app.state.effis = EffisService(network, repo.clock, config.timeout_seconds, demo)
@@ -195,6 +197,7 @@ def create_app(demo=False, root=ROOT, config=None, client=None):
     app = FastAPI(title='WICI',lifespan=lifespan,docs_url=None,redoc_url=None,openapi_url=None)
     app.include_router(create_workspace_router())
     app.include_router(create_replay_router(root, demo))
+    app.include_router(create_assistant_router(config, demo))
 
     @app.middleware('http')
     async def security(request,call_next):

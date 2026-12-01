@@ -32,12 +32,22 @@
 <link rel="stylesheet" href="/static/css/flight-replay.css">
 <link rel="stylesheet" href="/static/css/meteor-night.css">
 <script defer src="/static/vendor/leaflet/leaflet.js"></script><script defer src="/static/js/region.js"></script><script defer src="/static/js/requests.js"></script><script defer src="/static/js/weather.js"></script><script defer src="/static/js/hydro.js"></script><script defer src="/static/js/gfm-auto.js"></script><script defer src="/static/js/sentinel2.js"></script><script defer src="/static/js/sentinel5p.js"></script><script defer src="/static/js/gfm.js"></script><script defer src="/static/js/gios.js"></script><script defer src="/static/js/radar.js"></script><script defer src="/static/js/lightning.js"></script><script defer src="/static/js/ukraine.js"></script><script defer src="/static/js/position-quality.js"></script><script defer src="/static/js/tracking.js"></script><script defer src="/static/js/aircraft.js"></script><script defer src="/static/js/buses.js"></script><script defer src="/static/js/ships.js"></script><script defer src="/static/js/trains.js"></script><script defer src="/static/js/imagery.js"></script><script defer src="/static/js/ioda.js"></script><script defer src="/static/js/layers.js"></script><script defer src="/static/js/atlas.js"></script><script defer src="/static/js/workspace-sources.js"></script><script defer src="/static/js/workspace-store.js"></script><script defer src="/static/js/workspace-table.js"></script><script defer src="/static/js/workspace-motion.js"></script><script defer src="/static/js/workspace-alerts.js"></script><script defer src="/static/js/workspace-map.js"></script><script defer src="/static/js/workspace-timeline.js"></script><script defer src="/static/js/object-card.js"></script><script defer src="/static/js/workspace-views.js"></script><script defer src="/static/js/workspace-dossier-relations.js"></script><script defer src="/static/js/workspace-dossiers.js"></script><script defer src="/static/vendor/cytoscape/cytoscape.min.js"></script><script defer src="/static/js/workspace-graph.js"></script><script defer src="/static/js/workspace-areas.js"></script><script defer src="/static/js/workspace-rules.js"></script><script defer src="/static/js/workspace-events.js"></script><script defer src="/static/js/workspace-controller.js"></script><script defer src="/static/js/app.js"></script>
+<link rel="stylesheet" href="/static/css/assistant.css">
+<script defer src="/static/js/assistant-map.js"></script>
+<script defer src="/static/js/assistant-flights.js"></script>
+<script defer src="/static/js/assistant-tools.js"></script>
+<script defer src="/static/js/assistant.js"></script>
 </head>
 <body>
 <a class="skip-link" href="#main-content">Przejdź do treści</a>
 <header class="topbar">
   <a class="brand" href="/" aria-label="WICI — strona główna"><span class="brand-copy"><img class="brand-logo" src="/static/brand/logo.svg" alt="WICI" width="310" height="96"><span>Sytuacja i ostrzeżenia</span></span></a>
-  <div class="topbar-actions"><div class="clock"><span id="mode" class="mode-pill">Łączenie…</span><time id="clock"></time></div><button type="button" id="theme-toggle" class="theme-toggle" aria-label="WICI Noc — motyw ciemny" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14A8.5 8.5 0 0 1 10 3.5 8.5 8.5 0 1 0 20.5 14Z"></path></svg><span id="theme-label">WICI Noc</span></button><button type="button" id="refresh" class="refresh" aria-label="Odśwież widok"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/static/icons.svg#refresh"></use></svg><span>Odśwież widok</span></button></div>
+  <div class="topbar-actions">
+    <button type="button" id="assistant-toggle" aria-label="Asystent głosowy" aria-expanded="false" aria-controls="assistant-panel">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"></rect><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8"></path></svg>
+      <span>Asystent</span>
+    </button>
+    <div class="clock"><span id="mode" class="mode-pill">Łączenie…</span><time id="clock"></time></div><button type="button" id="theme-toggle" class="theme-toggle" aria-label="WICI Noc — motyw ciemny" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14A8.5 8.5 0 0 1 10 3.5 8.5 8.5 0 1 0 20.5 14Z"></path></svg><span id="theme-label">WICI Noc</span></button><button type="button" id="refresh" class="refresh" aria-label="Odśwież widok"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/static/icons.svg#refresh"></use></svg><span>Odśwież widok</span></button></div>
 </header>
 <div id="demo-banner" class="demo-banner" hidden></div>
 <div id="global-status" role="status" aria-live="polite"></div>
@@ -534,5 +544,28 @@
     <details class="fr-note" id="flight-replay-note" hidden><summary>O zapisie</summary><p></p></details>
   </div>
 </dialog>
+<aside id="assistant-panel" aria-labelledby="assistant-title" hidden>
+  <div class="assistant-heading">
+    <h2 id="assistant-title">Asystent głosowy</h2>
+    <button type="button" id="assistant-close" aria-label="Zamknij panel i zakończ rozmowę"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/static/icons.svg#x"></use></svg></button>
+  </div>
+  <p id="assistant-status" role="status"></p>
+  <form id="assistant-key-form" hidden>
+    <label for="assistant-key">Klucz API OpenAI</label>
+    <input id="assistant-key" type="password" maxlength="1024" autocomplete="off" spellcheck="false" required aria-describedby="assistant-key-note">
+    <small id="assistant-key-note">Klucz pozostanie w pamięci lokalnego serwera do zakończenia procesu WICI.</small>
+    <button type="submit">Użyj klucza</button>
+  </form>
+  <p id="assistant-reply" aria-label="Ostatnia odpowiedź"></p>
+  <div class="assistant-controls">
+    <button type="button" id="assistant-start" disabled>Rozpocznij rozmowę</button>
+    <button type="button" id="assistant-mute" aria-pressed="false" hidden>Wycisz</button>
+    <button type="button" id="assistant-stop" hidden>Zakończ</button>
+    <button type="button" id="assistant-listen" hidden>Odtwórz głos</button>
+    <button type="button" id="assistant-forget" hidden>Usuń klucz z pamięci</button>
+  </div>
+  <small>Podczas rozmowy OpenAI otrzymuje głos i wyniki poleceń. Koszt zależy od użycia API.</small>
+</aside>
+<audio id="assistant-audio" autoplay></audio>
 </body>
 </html>

@@ -516,6 +516,11 @@ window.WiciWorkspace = (() => {
     explorerTime.value = state.query.time.mode === 'live' ? 'live' : state.query.time.filter_range && Date.parse(state.query.time.filter_range.to) - Date.parse(state.query.time.filter_range.from) === 86400000 && Math.abs(Date.parse(state.query.time.filter_range.to) - Date.parse(now())) < 120000 ? '24h' : 'custom';
     for (const button of host.querySelectorAll('.analysis-mobile-switch button')) button.setAttribute('aria-pressed', String(button.dataset.panel === state.layout.mobilePanel));
   }
+  function showAnalysisMap() {
+    dispatch({type: 'SET_GRAPH_MODE', mode: 'map'});
+    dispatch({type: 'SET_LAYOUT', patch: {mobilePanel: 'map'}});
+    options.map?.invalidateSize?.();
+  }
   function init(settings) {
     if (initialized) return; options = settings; host = document.getElementById('analysis-workspace'); if (!host) return;
     shell = host.closest('.workspace'); store = S.createStore(); sourceManager = settings.sources || window.WiciWorkspaceSources;
@@ -524,7 +529,6 @@ window.WiciWorkspace = (() => {
     cardHost.id = 'analysis-card'; cardHost.hidden = true; host.append(toolbar, catalog, timelineHost, cardHost, graphHost); createToolbar();
     eventCaption = U.el('div', null, 'analysis-event-evidence-caption'); eventCaption.id = 'analysis-event-evidence'; eventCaption.hidden = true; toolbar.append(eventCaption);
     const monitoring = U.el('div', null, 'analysis-monitor-launchers'); monitoring.id = 'analysis-monitoring'; toolbar.append(monitoring);
-    const showAnalysisMap = () => {dispatch({type: 'SET_GRAPH_MODE', mode: 'map'}); dispatch({type: 'SET_LAYOUT', patch: {mobilePanel: 'map'}}); options.map?.invalidateSize?.();};
     rulesView = window.WiciWorkspaceRules?.(monitoring, {request, context: dossierContext, now, geometries: settings.geometries, changed: () => dispatch({type: 'REFRESH'})});
     areasView = window.WiciWorkspaceAreas?.(monitoring, {request, map: settings.map, selectObject, showMap: showAnalysisMap, changed: () => dispatch({type: 'REFRESH'}), createRule: seed => rulesView?.open(seed)});
     eventsView = window.WiciWorkspaceEvents?.(monitoring, {request, showEvent: navigateEvent, openGraph: event => {const refs = [event.object_ref, event.evidence?.area?.ref].filter(Boolean); if (refs.length) openGraph({seed_refs: refs});}, changed: () => dispatch({type: 'REFRESH'})});
@@ -639,7 +643,12 @@ window.WiciWorkspace = (() => {
       dispatch({type: 'SET_TIME_RANGE', range, overview}); if (config.graph.cursor_at) dispatch({type: 'SET_CURSOR', at: config.graph.cursor_at});}
     if (config?.graph?.time?.mode === 'live' && state.query.time.mode !== 'live') dispatch({type: 'RETURN_TO_LIVE'});
     dispatch({type: 'CLOSE_CARD'}); dispatch({type: 'SET_GRAPH_MODE', mode: 'graph'}); dispatch({type: 'SET_LAYOUT', patch: {mobilePanel: 'graph'}}); return graphView.open({seed_refs: refs, dossier_id, config});}
-  return {init, setActive, setVisible, setRegion, refresh: () => initialized && dispatch({type: 'REFRESH'}), selectObject,
+  return {init, setActive, setVisible, setRegion, showMap: showAnalysisMap, refresh: () => initialized && dispatch({type: 'REFRESH'}), selectObject,
     openGraph, getGraphConfig: () => graphView?.getConfig?.(), getGraphCapture: () => graphView?.getCapture?.(), getGraphData: () => graphView?.getData?.(), refreshGraph: () => graphView?.refresh?.(), setGraphDossier: id => graphView?.setDossier?.(id),
-    isActive: () => active, getState: () => store?.getState(), getData: () => data};
+    isActive: () => active, getState: () => store?.getState(), getData: () => data,
+    getSelectedObject() {
+      const current = store?.getState();
+      if (!current?.detailOpen) return null;
+      return detail?.object?.ref === current.selectedRef ? detail.object : data?.items.find(item => item.ref === current.selectedRef);
+    }};
 })();

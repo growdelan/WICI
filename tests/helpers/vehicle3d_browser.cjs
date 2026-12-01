@@ -199,4 +199,4 @@ async function environment({kind='aircraft',viewport={width:1440,height:1000},th
 const camera=page=>page.evaluate(()=>{const view=window.__aircraftViewers.at(-1),p=view.camera.positionWC;return{x:p.x,y:p.y,z:p.z,heading:view.camera.heading,pitch:view.camera.pitch};});
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
 
-module.exports={environment,aircraft,snapshot,bus,busSnapshot,camera,distance,root};
+module.exports={server,environment,aircraft,snapshot,bus,busSnapshot,camera,distance,root};

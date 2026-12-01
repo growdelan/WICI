@@ -1,4 +1,5 @@
 """Project-local configuration; no network bind override."""
+import os
 import tomllib
 from pathlib import Path
 
@@ -13,12 +14,21 @@ class PositionQualityConfig(BaseModel):
     retention_hours: int = Field(default=72, ge=50, le=168)
 
 
+class AssistantConfig(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    api_key: SecretStr = SecretStr('')
+
+    def key(self):
+        return self.api_key.get_secret_value().strip() or os.environ.get('OPENAI_API_KEY', '').strip()
+
+
 class Config(BaseModel):
     model_config = ConfigDict(extra="forbid")
     port: int = Field(default=8765, ge=1024, le=65535)
     timeout_seconds: int = Field(default=20, ge=1, le=120)
     max_response_bytes: int = Field(default=10_000_000, ge=1024, le=20_000_000)
     position_quality: PositionQualityConfig = Field(default_factory=PositionQualityConfig)
+    assistant: AssistantConfig = Field(default_factory=AssistantConfig)
     sources: dict = Field(default_factory=dict)
 
     @field_validator('sources')
