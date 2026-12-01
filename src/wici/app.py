@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from wici.aircraft import AircraftService
-from wici.assistant import create_assistant_router
+from wici.assistant import BODY_LIMITS, create_assistant_router
 from wici.buses import CityBusService
 from wici.config import ROOT, Config
 from wici.demo import DEMO_NOW, seed
@@ -213,9 +213,10 @@ def create_app(demo=False, root=ROOT, config=None, client=None):
             if request.headers.get('origin')!=origin or not secrets.compare_digest(request.headers.get('x-csrf-token',''),token):
                 return JSONResponse({'detail':'Nieprawidłowe pochodzenie lub token CSRF'},status_code=403)
             chunks, size = [], 0
+            limit = BODY_LIMITS.get(request.url.path, 65536)
             async for chunk in request.stream():
                 size += len(chunk)
-                if size > 65536:
+                if size > limit:
                     return JSONResponse({'detail':'Żądanie zbyt duże'},status_code=413)
                 chunks.append(chunk)
             request._body = b''.join(chunks)

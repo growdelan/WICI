@@ -125,3 +125,12 @@ async def test_new_district_tries_registered_name_then_removes_spoken_qualifier(
     assert seen == [('w dzielnicy Jasne Testowe', 'Wałbrzych'), ('Jasne Testowe', 'Wałbrzych')]
     result = await service.search('Osiedle Testowe', 'Wałbrzychu', 'district')
     assert result['total'] == 1 and len(seen) == 3
+
+
+def test_word_boundaries_and_similar_districts_stay_within_the_selected_city():
+    index = load_index()
+    result = index.search('Pod Zamcze', 'Wałbrzych', 'district')
+    assert result['total'] == 1 and result['items'][0]['id'] == '106561'
+    near = index.search('Podzancze', 'Wałbrzych', 'district')
+    assert near['total'] == 0 and 'Podzamcze' in near['suggestions']
+    assert not index.search('Pod Zamcze', 'Wrocław', 'district')['items']

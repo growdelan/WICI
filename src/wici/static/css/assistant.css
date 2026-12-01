@@ -16,7 +16,9 @@
 #assistant-title { font-size: 16px; margin: 0; color: var(--navy); }
 #assistant-close { display: grid; place-items: center; padding: 5px; }
 #assistant-status, #assistant-reply { margin: 10px 0; }
-#assistant-reply { max-height: 7em; overflow-y: auto; }
+#assistant-reply { max-height: 14em; overflow-y: auto; }
+#assistant-reply p { margin: 0 0 .65em; white-space: pre-wrap; overflow-wrap: anywhere; }
+#assistant-reply strong { display: block; color: var(--teal); }
 #assistant-reply:empty { display: none; }
 .assistant-controls { flex-wrap: wrap; }
 .assistant-controls button { padding: 6px 12px; }

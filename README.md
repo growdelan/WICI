@@ -141,7 +141,9 @@ Klucz i rejestracja nie są potrzebne. Pobieranie odbywa się tylko przy włącz
 
 ## Asystent głosowy
 
-Uruchom WICI w trybie zwykłym. W górnym pasku wybierz **Asystent**, wklej klucz projektu OpenAI z dostępem do modelu `gpt-realtime-2.1` i wybierz **Użyj klucza**. Klucz wpisany w panelu pozostaje w pamięci lokalnego serwera do wybrania **Usuń klucz z pamięci** lub zatrzymania WICI. Następnie wybierz **Rozpocznij rozmowę** i zezwól przeglądarce na dostęp do mikrofonu. Przycisk **Wycisz** odcina dźwięk mikrofonu, a **Zakończ** lub zamknięcie panelu rozłącza sesję. Panel pozostaje dostępny także w widoku lotu 3D.
+Uruchom WICI w trybie zwykłym. W górnym pasku wybierz **Asystent**, wklej klucz projektu OpenAI i wybierz **Użyj klucza**. Klucz wpisany w panelu pozostaje w pamięci lokalnego serwera do wybrania **Usuń klucz z pamięci** lub zatrzymania WICI. Wybierz **Rozpocznij rozmowę** i zezwól na dostęp do mikrofonu. Powiedz polecenie i zrób pauzę albo wybierz **Wyślij teraz**.
+
+W panelu najpierw zobaczysz transkrypcję. Jeśli na mapie wybrano miasto, WICI podpowiada modelowi jego nazwę i nazwy dzielnic z lokalnej kopii PRNG. Następnie WICI wykonuje działania i wyświetla odpowiedź w historii rozmowy. Mikrofon wraca do nasłuchu po wyświetleniu wyniku. **Wycisz** wstrzymuje nasłuch. **Zakończ** lub zamknięcie panelu zatrzymuje rozmowę. Panel działa również w widoku lotu 3D.
 
 Przykładowe polecenia w jednej rozmowie
 
@@ -159,7 +161,7 @@ Aby zachować klucz między uruchomieniami, ustaw zmienną środowiskową `OPENA
 api_key = "TWÓJ_KLUCZ_API_OPENAI"
 ```
 
-Rozmowa wymaga internetu. OpenAI otrzymuje dźwięk i wyniki wywołanych poleceń, np. pomiary wybranej stacji. Opłaty nalicza projekt API według użycia. Odczyt konfiguracji i otwarcie panelu odbywają się lokalnie. Tryb demonstracyjny pozostaje offline. [Model i cennik](https://developers.openai.com/api/docs/models/gpt-realtime-2.1) · [Połączenie głosowe WebRTC](https://developers.openai.com/api/docs/guides/realtime-webrtc)
+Rozmowa wymaga internetu. OpenAI otrzymuje nagranie polecenia do transkrypcji oraz tekst rozmowy, kontekst mapy i wyniki narzędzi do wykonania zadania. Projekt API musi mieć dostęp do obu modeli. Tryb demonstracyjny działa offline. [Rozpoznawanie nagrań przez gpt-transcribe](https://developers.openai.com/api/docs/guides/speech-to-text) · [Model sterujący gpt-5.4-mini](https://developers.openai.com/api/docs/models/gpt-5.4-mini)
 
 ## Konfiguracja i klucze API
 

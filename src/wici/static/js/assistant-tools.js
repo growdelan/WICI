@@ -1,4 +1,4 @@
-// Only these application actions are available to a Realtime session.
+// The voice assistant can call these validated application actions.
 window.WiciAssistantTools = (() => {
   const choice = (...values) => ({type: 'string', enum: values});
   const phrase = (description) => ({type: 'string', minLength: 1, maxLength: 200, description});

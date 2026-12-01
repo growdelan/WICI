@@ -557,16 +557,15 @@
     <small id="assistant-key-note">Klucz pozostanie w pamięci lokalnego serwera do zakończenia procesu WICI.</small>
     <button type="submit">Użyj klucza</button>
   </form>
-  <p id="assistant-reply" aria-label="Ostatnia odpowiedź"></p>
+  <div id="assistant-reply" role="log" aria-label="Przebieg rozmowy"></div>
   <div class="assistant-controls">
     <button type="button" id="assistant-start" disabled>Rozpocznij rozmowę</button>
+    <button type="button" id="assistant-send" hidden>Wyślij teraz</button>
     <button type="button" id="assistant-mute" aria-pressed="false" hidden>Wycisz</button>
     <button type="button" id="assistant-stop" hidden>Zakończ</button>
-    <button type="button" id="assistant-listen" hidden>Odtwórz głos</button>
     <button type="button" id="assistant-forget" hidden>Usuń klucz z pamięci</button>
   </div>
-  <small>Podczas rozmowy OpenAI otrzymuje głos i wyniki poleceń. Koszt zależy od użycia API.</small>
+  <small>OpenAI rozpoznaje polecenia i otrzymuje wyniki z WICI. Odpowiedzi pojawiają się w tym panelu. Koszt API zależy od użycia.</small>
 </aside>
-<audio id="assistant-audio" autoplay></audio>
 </body>
 </html>

@@ -6,6 +6,7 @@ import re
 import unicodedata
 from collections import OrderedDict, defaultdict
 from dataclasses import dataclass
+from difflib import get_close_matches
 from functools import lru_cache
 from itertools import zip_longest
 from pathlib import Path
@@ -55,6 +56,8 @@ class PlaceIndex:
         self.date = dataset['date']
         self.names = defaultdict(list)
         self.forms = defaultdict(list)
+        self.joined_keys = defaultdict(set)
+        self.districts = defaultdict(set)
         self.places = {}
         for row in dataset['rows']:
             data = dict(zip(dataset['fields'], row, strict=True))
@@ -62,10 +65,15 @@ class PlaceIndex:
                           data['lat'], data['lon'], data['municipality'] or '', data['county'] or '')
             self.places[place.id] = place
             key = name_key(place.name)
+            if place.kind == 'district':
+                self.districts[place.parent_id].add(place.name)
             self.names[key].append(place)
             form_keys = {name_key(form) for form in (data['genitive'], data['locative']) if form}
             for form_key in form_keys - {key}:
                 self.forms[form_key].append(place)
+            for spelling in form_keys | {key}:
+                if ' ' in spelling:
+                    self.joined_keys[spelling.replace(' ', '')].add(spelling)
 
     def matches(self, query, kind, city_ids=None, municipality_key=None):
         def accepted(place):
@@ -86,7 +94,24 @@ class PlaceIndex:
                 found = [p for p in index.get(candidate, ()) if accepted(p)]
                 if found:
                     return found
+        # Speech recognition can split or join words. Preserve exact registered names first.
+        compact = bare.replace(' ', '')
+        if len(compact) >= 5:
+            found = {}
+            for spelling in {compact, *self.joined_keys.get(compact, ())}:
+                for index in (self.names, self.forms):
+                    for place in index.get(spelling, ()):
+                        if accepted(place):
+                            found[place.id] = place
+            return list(found.values())
         return []
+
+    def speech_hints(self, city):
+        parents = self.matches(city, 'city')
+        if len(parents) != 1:
+            return []
+        parent = parents[0]
+        return [parent.name, *sorted(self.districts.get(parent.id, ()))]
 
     def search(self, query, city, kind, municipality=None):
         parents = {p.id for p in self.matches(city, 'city')} if city else None
@@ -103,7 +128,11 @@ class PlaceIndex:
                           'province': place.province, 'province_name': units().get(place.province),
                           'county': place.county, 'municipality': place.municipality,
                           'city': place.name if place.kind == 'city' else parent.name if parent and parent.kind == 'city' else None})
-        return {'source': 'GUGiK PRNG', 'as_of': self.date, 'lookup': 'local',
+        suggestions = []
+        if not found and kind == 'district' and parents:
+            names = {name_key(n): n for parent in parents for n in self.districts.get(parent, ())}
+            suggestions = [names[n] for n in get_close_matches(name_key(unqualified_name(query)), names, cutoff=.75)]
+        return {'source': 'GUGiK PRNG', 'as_of': self.date, 'lookup': 'local', 'suggestions': suggestions,
                 'canonical_names': sorted({p.name for p in found}),
                 'total': len(found), 'items': items, 'partial': len(found) > len(items)}
 
@@ -181,6 +210,8 @@ class PlaceLookup:
                         page = await search_live_places(self.client, alternate, city, kind, self.timeout,
                                                         municipality=municipality)
                         result = {**page, 'lookup': 'online'}
+                if not result['total']:
+                    result['suggestions'] = local['suggestions']
                 ttl = 600
             except LivePlaceError as exc:
                 result = {**local, 'lookup': 'fallback', 'warning': str(exc)}

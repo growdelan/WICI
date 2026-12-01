@@ -124,7 +124,8 @@ window.WiciAssistantMap = (() => {
     if (municipality) params.set('municipality', municipality.trim());
     if (refresh) params.set('refresh', 'true');
     const result = await host().api('/places/search?' + params);
-    const origin = {source: result.source || 'GUGiK PRNG', lookup: result.lookup || 'local', warning: result.warning || null};
+    const origin = {source: result.source || 'GUGiK PRNG', lookup: result.lookup || 'local', warning: result.warning || null,
+      suggestions: result.suggestions || []};
     const items = result.items || [];
     if ((result.total ?? items.length) > 1 || items.length > 1) {
       const labels = items.map(item =>
@@ -144,9 +145,10 @@ window.WiciAssistantMap = (() => {
     return {origin, place: {...origin, id: item.id, name: item.name, city: item.kind === 'city' ? item.name : item.city || null,
       kind: item.kind, province: item.province, municipality: item.municipality || null, county: item.county || null, lat: item.lat, lon: item.lon}};
   }
-  function noPlace(message, {source, lookup, warning}) {
+  function noPlace(message, {source, lookup, warning, suggestions}) {
     const checked = lookup === 'online' ? 'Sprawdzono aktualny rejestr' : 'Sprawdzono lokalny rejestr';
-    return new Error(message + ' ' + checked + ' (' + source + ').' + (warning ? ' ' + warning : ''));
+    const hint = suggestions?.length ? ' Zapytaj o podobną nazwę z lokalnego rejestru: ' + suggestions.join(', ') + '.' : '';
+    return new Error(message + ' ' + checked + ' (' + source + ').' + hint + (warning ? ' ' + warning : ''));
   }
   async function resolveNamedPlace(place, {city, municipality, kind = 'auto', refresh = false} = {}) {
     const raw = typeof place === 'string' ? place.trim() : '';

@@ -9,15 +9,15 @@ import pytest
 from fastapi.testclient import TestClient
 
 from wici.app import create_app
-from wici.assistant import CALLS_URL, MODEL
+from wici.assistant import BODY_LIMITS, COMPLETIONS, MODEL, TRANSCRIPTIONS, tool_choice
 from wici.config import Config
 from wici.scheduler import INTERVALS
 
 ORIGIN = 'http://127.0.0.1:8765'
-SESSION = '/api/assistant/session'
+TRANSCRIBE = '/api/assistant/transcribe'
+TURN = '/api/assistant/turn'
 STATUS = '/api/assistant/status'
-OFFER = b'v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n'
-ANSWER = b'v=0\r\nm=audio 30000 UDP/TLS/RTP/SAVPF 111\r\n'
+AUDIO = b'RIFFtestaudio'
 KEY = 'local-test-credential'
 
 
@@ -28,7 +28,7 @@ def application(root, handler, *, key=KEY, demo=False):
     try:
         with TestClient(create_app(demo, root=root, config=config, client=network), base_url=ORIGIN) as client:
             token = client.get('/api/health').json()['csrf_token']
-            client.headers.update({'Origin': ORIGIN, 'X-CSRF-Token': token, 'Content-Type': 'application/sdp'})
+            client.headers.update({'Origin': ORIGIN, 'X-CSRF-Token': token, 'Content-Type': 'audio/wav'})
             yield client
     finally:
         asyncio.run(network.aclose())
@@ -46,33 +46,56 @@ def test_key_sources_legacy_config_and_masking(tmp_path, monkeypatch):
     assert KEY not in config.model_dump_json()
 
 
-def test_webrtc_signaling_contract(tmp_path):
+async def test_named_city_uses_a_destination_while_relative_zoom_stays_available():
+    async def choose(text):
+        return await tool_choice({'role':'user', 'content':json.dumps({'polecenie':text})}, {'show_place','move_map'})
+    for text in ['Przybliż mapę w Wałbrzychu.', 'Pokaż mi mapę we Wrocławiu']:
+        assert await choose(text) == {'type':'function', 'function':{'name':'show_place'}}
+    for text in ['Przybliż o dwa kroki.', 'Przybliż mapę w tym miejscu', 'Przybliż mapę w Wałbrzychu i włącz radar.']:
+        assert await choose(text) == 'required'
+
+
+def test_transcription_and_grounded_turn_use_separate_requests(tmp_path):
     received = []
+    function = {'name': 'show_place', 'parameters': {'type': 'object'}, 'description': 'Pokaż miejsce'}
+    call = {'id': 'call_1', 'type': 'function', 'function': {'name': 'show_place', 'arguments': '{"place":"Podzamcze"}'}}
 
     def openai(request):
-        assert str(request.url) == CALLS_URL and request.method == 'POST'
         assert request.headers['Authorization'] == f'Bearer {KEY}'
         assert 'X-CSRF-Token' not in request.headers
-        message = BytesParser(policy=policy.default).parsebytes(
-            b'Content-Type: ' + request.headers['Content-Type'].encode() + b'\r\n\r\n' + request.content)
-        fields = {part.get_param('name', header='Content-Disposition'): part.get_payload(decode=True)
-                  for part in message.iter_parts()}
-        assert fields['sdp'] == OFFER
-        received.append(json.loads(fields['session']))
-        return httpx.Response(201, content=ANSWER, headers={'Location': '/private-session-location'})
+        if str(request.url) == TRANSCRIPTIONS:
+            message = BytesParser(policy=policy.default).parsebytes(
+                b'Content-Type: ' + request.headers['Content-Type'].encode() + b'\r\n\r\n' + request.content)
+            fields = {part.get_param('name', header='Content-Disposition'): part.get_payload(decode=True)
+                      for part in message.iter_parts()}
+            assert fields['file'] == AUDIO and fields['languages[]'] == b'pl'
+            hints = [part.get_payload(decode=True).decode() for part in message.iter_parts()
+                     if part.get_param('name', header='Content-Disposition') == 'keywords[]']
+            assert 'Podzamcze' in hints and 'Wałbrzych' in hints
+            return httpx.Response(200, json={'text': 'Pod Zamcze'})
+        assert str(request.url) == COMPLETIONS
+        body = json.loads(request.content)
+        assert not body['store'] and body['tools'] == [{'type': 'function', 'function': function}]
+        received.append(body['tool_choice'])
+        if body['messages'][-1]['role'] == 'user':
+            choice = {'finish_reason': 'tool_calls', 'message': {'tool_calls': [call]}}
+        else:
+            assert body['messages'][-1]['tool_call_id'] == call['id']
+            choice = {'finish_reason': 'stop', 'message': {'content': 'Na mapie jest Podzamcze.'}}
+        return httpx.Response(200, json={'choices': [choice]})
 
     with application(tmp_path, openai) as client:
-        status = client.get(STATUS)
-        assert status.json() == {'enabled': True, 'reason': 'ready', 'model': MODEL}
-        assert not received
-        response = client.post(SESSION, content=OFFER)
-        assert response.status_code == 200 and response.content == ANSWER
-        assert response.headers['Content-Type'] == 'application/sdp'
+        assert client.get(STATUS).json() == {'enabled': True, 'reason': 'ready', 'model': MODEL}
+        assert client.post(TRANSCRIBE, params={'city':'Wałbrzych'}, content=AUDIO).json() == {'text': 'Pod Zamcze'}
+        body = {'messages': [{'role': 'user', 'content': 'Pod Zamcze'}], 'tools': [function]}
+        headers = {'Content-Type': 'application/json'}
+        assert client.post(TURN, json=body, headers=headers).json() == {'call': call}
+        body['messages'].extend([{'role': 'assistant', 'tool_calls': [call]},
+                                 {'role': 'tool', 'tool_call_id': call['id'], 'content': '{"place":"Podzamcze"}'}])
+        response = client.post(TURN, json=body, headers=headers)
+        assert response.json() == {'text': 'Na mapie jest Podzamcze.'}
         assert response.headers['Cache-Control'] == 'no-store'
-        assert 'Location' not in response.headers
-    assert len(received) == 1
-    assert received[0]['type'] == 'realtime' and received[0]['model'] == MODEL
-    assert received[0]['audio']['output']['voice'] and 'polsku' in received[0]['instructions']
+    assert received == ['required', 'auto']
 
 
 def test_temporary_key_round_trip(tmp_path, monkeypatch):
@@ -81,7 +104,7 @@ def test_temporary_key_round_trip(tmp_path, monkeypatch):
 
     def openai(request):
         auth.append(request.headers['Authorization'])
-        return httpx.Response(201, content=ANSWER)
+        return httpx.Response(200, json={'text':'Rozpoznano.'})
 
     path = '/api/assistant/key'
     headers = {'Content-Type': 'text/plain'}
@@ -93,10 +116,10 @@ def test_temporary_key_round_trip(tmp_path, monkeypatch):
         assert client.post(path, headers=headers, content=KEY).status_code == 204
         status = client.get(STATUS)
         assert status.json()['temporary_key'] and KEY not in status.text
-        assert client.post(SESSION, content=OFFER).status_code == 200
+        assert client.post(TRANSCRIBE, content=AUDIO).status_code == 200
         assert client.delete(path).status_code == 204
         assert client.get(STATUS).json()['reason'] == 'missing_key'
-        assert client.post(SESSION, content=OFFER).status_code == 503
+        assert client.post(TRANSCRIBE, content=AUDIO).status_code == 503
     assert auth == [f'Bearer {KEY}']
     assert not (tmp_path / 'config.local.toml').exists()
 
@@ -119,7 +142,7 @@ def test_unavailable_modes_do_not_call_openai(tmp_path, monkeypatch, demo, key, 
 
     with application(tmp_path, offline, key=key, demo=demo) as client:
         assert client.get(STATUS).json() == {'enabled': False, 'reason': reason, 'model': MODEL}
-        assert client.post(SESSION, content=OFFER).status_code == code
+        assert client.post(TRANSCRIBE, content=AUDIO).status_code == code
 
 
 def test_invalid_requests_rejected_before_provider(tmp_path):
@@ -128,18 +151,18 @@ def test_invalid_requests_rejected_before_provider(tmp_path):
 
     with application(tmp_path, offline) as client:
         for header, value in [('X-CSRF-Token', ''), ('Origin', 'https://other.invalid'), ('Sec-Fetch-Site', 'cross-site')]:
-            assert client.post(SESSION, headers={header: value}, content=OFFER).status_code == 403
-        assert client.post(SESSION, headers={'Host': 'other.invalid'}, content=OFFER).status_code == 400
-        assert client.post(SESSION, headers={'Content-Type': 'text/plain'}, content=OFFER).status_code == 415
-        assert client.post(SESSION, content=OFFER + b'x' * 65536).status_code == 413
-        assert client.post(SESSION, content=b'something else').status_code == 400
+            assert client.post(TRANSCRIBE, headers={header: value}, content=AUDIO).status_code == 403
+        assert client.post(TRANSCRIBE, headers={'Host': 'other.invalid'}, content=AUDIO).status_code == 400
+        assert client.post(TRANSCRIBE, headers={'Content-Type': 'text/plain'}, content=AUDIO).status_code == 415
+        assert client.post(TRANSCRIBE, content=b'x' * (BODY_LIMITS[TRANSCRIBE] + 1)).status_code == 413
+        assert client.post(TRANSCRIBE, content=b'').status_code == 400
 
 
 @pytest.mark.parametrize(('upstream', 'code'), [(401, 502), (403, 502), (429, 429), (500, 502),
                                                 (307, 502), (200, 502), ('timeout', 504), ('offline', 502)])
 def test_openai_errors_are_local_and_redacted(tmp_path, upstream, code):
     def openai(request):
-        assert str(request.url) == CALLS_URL
+        assert str(request.url) == TRANSCRIPTIONS
         if upstream == 'timeout':
             raise httpx.ReadTimeout(KEY, request=request)
         if upstream == 'offline':
@@ -147,6 +170,6 @@ def test_openai_errors_are_local_and_redacted(tmp_path, upstream, code):
         return httpx.Response(upstream, text=KEY, headers={'Location': 'https://other.invalid/private'})
 
     with application(tmp_path, openai) as client:
-        response = client.post(SESSION, content=OFFER)
+        response = client.post(TRANSCRIBE, content=AUDIO)
         assert response.status_code == code and response.json()['detail']
         assert KEY not in response.text and 'other.invalid' not in response.text
