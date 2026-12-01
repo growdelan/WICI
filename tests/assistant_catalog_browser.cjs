@@ -18,9 +18,9 @@ test('catalog reads the real layer panel, observes configuration and uses native
     assert.equal(await aircraft.isChecked(), false);
     const airTools = await run('discover', {query:'samoloty'});
     assert.deepEqual(airTools.layers, []);
-    assert.deepEqual(airTools.tools.map(tool => tool.id).sort(), ['list_flights', 'rank_aircraft_provinces']);
+    assert.deepEqual(airTools.tools.map(tool => tool.id).sort(), ['compare_provinces', 'list_flights']);
     assert.match(airTools.tools.find(tool => tool.id === 'list_flights').name, /rejsy linii pasażerskich/);
-    for (const tool of airTools.tools) assert.equal(tool.available, await aircraft.isEnabled());
+    assert.equal(airTools.tools.find(tool => tool.id === 'list_flights').available, await aircraft.isEnabled());
     assert.equal(await aircraft.isChecked(), false);
     for (const id of ['s2-enabled', 's5p-enabled', 'imagery-enabled', 'radar-enabled', 'osm-enabled']) {
       assert.ok(ids.includes(id), id);

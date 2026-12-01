@@ -8,7 +8,8 @@ from email.utils import parsedate_to_datetime
 
 import httpx
 
-from wici.geo import indexed_provinces, provinces_for_point
+from wici.geo import indexed_provinces
+from wici.province_comparisons import DATASETS, compare_snapshot
 from wici.weather import number
 
 AIRCRAFT_URL = 'https://opendata.adsb.fi/api/v3/lat/52.05/lon/19.2/dist/250'
@@ -29,21 +30,13 @@ def in_poland(lat, lon):
 
 
 def province_counts(snapshot):
-    result = {'source': snapshot['source_name'], 'as_of': snapshot['fetched_at'],
-              'ranking': [], 'leaders': [], 'total': 0}
-    if snapshot['status'] != 'ready' or snapshot['stale'] or not snapshot['fetched_at']:
-        return {**result, 'ok': False, 'message': snapshot['message'] or 'Brak aktualnego odczytu samolotów.'}
-    counts = {p['admin_code']: {'code': p['admin_code'], 'name': p['name'], 'count': 0}
-              for p, _, _ in indexed_provinces()}
-    # AircraftService already removes duplicates, ground positions and observations older than 120 s.
-    for item in snapshot['items']:
-        codes = provinces_for_point(item['longitude'], item['latitude'])
-        if codes:
-            counts[codes[0]]['count'] += 1  # A point on a shared edge counts in one province.
-    ranking = sorted(counts.values(), key=lambda row: (-row['count'], row['code']))
-    maximum = ranking[0]['count']
-    return {**result, 'ok': True, 'ranking': ranking, 'total': sum(row['count'] for row in ranking),
-            'leaders': [row for row in ranking if maximum and row['count'] == maximum]}
+    """Keep the original aircraft endpoint's response shape for existing map clients."""
+    result = compare_snapshot(DATASETS['aircraft'], snapshot)
+    def counts(rows):
+        return [{'code': row['code'], 'name': row['name'], 'count': row['value']} for row in rows]
+    metadata = {k: result[k] for k in ('ok', 'source', 'as_of', 'message') if k in result}
+    return {**metadata, 'ranking': counts(result['ranking']), 'leaders': counts(result['leaders']),
+            'total': sum(row['value'] for row in result['ranking'])}
 
 
 def label(value, maximum=32):

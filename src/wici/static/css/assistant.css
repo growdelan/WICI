@@ -36,3 +36,24 @@
   #assistant-toggle span { display: none; }
   #assistant-panel { top: auto; right: 8px; bottom: 8px; max-height: 48dvh; }
 }
+
+.assistant-comparison-key {
+  display: grid;
+  gap: .25rem;
+  max-width: min(22rem, 55vw);
+  background: #fff;
+  color: #233b38;
+  border: 1px solid #bdceca;
+  border-radius: .35rem;
+  padding: .6rem .8rem;
+  box-shadow: 0 1px 5px #0002;
+}
+.assistant-comparison-key i {
+  display: inline-block;
+  width: 4.5rem;
+  height: .6rem;
+  margin: 0 .4rem;
+  background: linear-gradient(90deg, #d4ece8, #125b57);
+}
+.assistant-comparison-key button { justify-self: start; }
+.leaflet-bottom.leaflet-left .assistant-comparison-key { margin-bottom: 5.5rem; }

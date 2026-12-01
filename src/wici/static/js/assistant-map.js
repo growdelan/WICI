@@ -221,6 +221,7 @@ window.WiciAssistantMap = (() => {
     const region = app.province();
     const offeredLayers = window.WiciAssistantCatalog?.discover().layers || [];
     return {view: app.view(), mode: app.mode() || null, publication_day: app.day(), camera: camera(),
+      comparison: comparison?.context || null,
       city: activePlace?.province === region ? activePlace.city || null : null, district: activePlace?.province === region && activePlace.kind === 'district' ? activePlace.name : null,
       street_or_address: activePlace?.province === region && ['street','address'].includes(activePlace?.kind) ? activePlace.name : null,
       province: region || null, province_name: app.geometries.get(region)?.properties?.name || null,
@@ -233,6 +234,63 @@ window.WiciAssistantMap = (() => {
   const searchPages = new Map();
   let followedMap = null, suppressHistory = false, generation = 0, lastOpened = null;
   let activePlace = null, districtMarker = null;
+  let comparison = null;
+  function clearComparison() {
+    if (!comparison) return;
+    comparison.group.remove();
+    comparison.legend.remove();
+    comparison = null;
+  }
+  function showComparison(result, display, query) {
+    clearComparison();
+    const app = host(), map = app.map(), unit = result.unit;
+    const rows = display === 'map' ? result.ranking : result.leaders;
+    const values = result.ranking.map(r => r.value).filter(Number.isFinite);
+    const low = Math.min(...values), high = Math.max(...values);
+    const palette = ['#d4ece8','#a2d4c9','#62b2a1','#2c877c','#125b57'];
+    const format = new Intl.NumberFormat('pl-PL', {maximumFractionDigits: 2});
+    const group = window.L.layerGroup().addTo(map);
+    for (const row of rows) {
+      const feature = app.geometries.get(row.code);
+      if (!feature) continue;
+      const index = high === low ? 2 : Math.round((row.value - low) / (high - low) * (palette.length - 1));
+      const label = document.createElement('span');
+      label.textContent = row.name + ' · ' + (row.value === null ? 'brak danych' : format.format(row.value) + ' ' + unit);
+      window.L.geoJSON(feature, {style:{color:'#345450', weight:1.3, fillOpacity:0.72,
+        fillColor:row.value === null ? '#aab0b3' : palette[index]}})
+        .bindTooltip(label, {sticky:true}).addTo(group);
+    }
+    const legend = window.L.control({position:'bottomleft'});
+    legend.onAdd = () => {
+      const el = document.createElement('section');
+      el.className = 'assistant-comparison-key';
+      const title = document.createElement('strong'), scale = document.createElement('div'), ramp = document.createElement('i');
+      const info = document.createElement('small'), close = document.createElement('button');
+      const operation = {count:'Liczba obserwacji', max:'Maksimum', min:'Minimum', mean:'Średnia'}[result.operation];
+      const condition = {gt:'>', gte:'≥', lt:'<', lte:'≤'}[result.condition];
+      title.textContent = operation + ' · ' + result.metric + (condition ? ' ' + condition + ' ' +
+        format.format(result.threshold) + ' ' + result.threshold_unit : '');
+      const details = document.createElement('span');
+      const first = result.leaders;
+      details.textContent = first.length ? first.map(row => row.name).join(', ') + ' · ' + format.format(first[0].value) + ' ' + unit : 'Brak lidera';
+      if (display === 'map') {
+        if (low === high) scale.append(format.format(low) + ' ' + unit);
+        else scale.append('Od ' + format.format(low), ramp, 'do ' + format.format(high) + ' ' + unit);
+        if (result.ranking.some(row => row.value === null)) scale.append(' · szary — brak danych');
+      }
+      info.textContent = result.source + ' · ' + new Date(result.as_of).toLocaleString('pl-PL', {timeZone:'Europe/Warsaw'});
+      const gaps = [];
+      if (result.missing_values) gaps.push('brak pomiaru dla ' + result.missing_values + ' rekordów');
+      if (result.unmapped) gaps.push('rekordy poza podziałem wojewódzkim (' + result.unmapped + ')');
+      if (gaps.length) info.append(' · ' + gaps.join(' · '));
+      close.type = 'button'; close.textContent = 'Zamknij'; close.onclick = clearComparison;
+      el.append(title, details, scale, info, close);
+      window.L.DomEvent.disableClickPropagation(el);
+      return el;
+    };
+    legend.addTo(map);
+    comparison = {group, legend, context:{...query, display, source:result.source, as_of:result.as_of}};
+  }
   function selectPlace(place) {
     districtMarker?.remove();
     districtMarker = null;
@@ -304,6 +362,7 @@ window.WiciAssistantMap = (() => {
         map.setView([place.lat, place.lon], zoom ?? defaultZoom, {animate: false});
       }
       else map.fitBounds(host().featureBounds(host().geometries.get(place.code)), {padding: [35, 55], maxZoom: place.kind === 'province' ? 9 : 12, animate: false});
+      clearComparison();
       selectPlace(place);
     } finally { if (run === generation) suppressHistory = false; }
     return {place: place.name, kind: place.kind, id: place.id, municipality: place.municipality || null,
@@ -317,6 +376,7 @@ window.WiciAssistantMap = (() => {
       try {
         await host().setProvince(frame.province, false); check(run);
         map.setView([frame.lat, frame.lon], frame.zoom, {animate: false});
+        clearComparison();
         selectPlace(frame.place);
       } finally { if (run === generation) suppressHistory = false; }
     } else if (['zoom_in','zoom_out'].includes(direction)) {
@@ -511,8 +571,9 @@ window.WiciAssistantMap = (() => {
     }
   }
   document.addEventListener?.('wici:regionchange', () => {
+    if (!suppressHistory) clearComparison();
     if (!suppressHistory && activePlace && activePlace.province !== host().province()) selectPlace(null);
   });
   const layerId = key => Object.hasOwn(layers, key) ? layers[key] : null;
-  return {context, execute, resolvePlace, resolveNamedPlace, observeMap, invalidatePending, reset, layerId};
+  return {context, execute, showComparison, clearComparison, resolvePlace, resolveNamedPlace, observeMap, invalidatePending, reset, layerId};
 })();

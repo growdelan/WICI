@@ -39,8 +39,13 @@ window.WiciAssistantTools = (() => {
   define('station_readings', 'Pobierz rzeczywiste pomiary stacji i ich zmianę w podanym przedziale. Sprawdź daty, jednostki i braki.',
     {ref: phrase('Identyfikator stacji z katalogu lub bieżącego wyboru'), metric: phrase('IMGW: water_level, discharge lub temperature. GIOŚ: nazwa parametru z katalogu czujników.'),
       sensor_id: phrase('Identyfikator czujnika GIOŚ'), hours: integer(1, 336)}, ['ref']);
-  define('rank_aircraft_provinces', 'Porównaj liczbę samolotów we wszystkich województwach według jednego aktualnego odczytu WICI. Zwraca liczebności, liderów, źródło i czas. Przy poleceniu pokazania lidera ustaw show_leader na true.',
-    {show_leader: {type: 'boolean', description: 'Przybliż województwo z największą liczbą obserwacji, jeśli lider jest jeden.'}}, ['show_leader']);
+  define('list_comparison_data', 'Odkryj zbiory WICI do porównania województw, ich dostępność, miary, operacje i jednostki progów.');
+  define('compare_provinces', 'Porównaj województwa w całym kraju dla miary z list_comparison_data. Opcjonalny próg dotyczy pojedynczych obserwacji przed agregacją. Zwraca wyniki, remisy i liczbę próbek.',
+    {dataset: phrase('Identyfikator zbioru z katalogu'), metric: phrase('Identyfikator miary lub records'),
+      operation: choice('count', 'max', 'min', 'mean'), order: choice('asc', 'desc'),
+      display: choice('none', 'leader', 'map'), condition: choice('gt', 'gte', 'lt', 'lte'),
+      threshold: {type:'number', description:'Wartość w jednostce miary. Wymaga condition.'}},
+    ['dataset','metric','operation','order','display']);
   define('list_flights', 'Pokaż świeże, rozpoznane rejsy linii cywilnych w Polsce. Użyj viewport dla obecnej mapy, region dla województwa, radius dla okolicy miasta lub lotniska. Wyniki według odległości od środka.',
     {scope: choice('viewport', 'region', 'radius'), place: phrase('Nazwa województwa dla region lub środka dla radius'),
       radius_km: integer(1, 300), limit: integer(1, 15)}, ['scope']);
@@ -60,6 +65,7 @@ window.WiciAssistantTools = (() => {
       const field = schema.properties[key];
       let valid;
       if (field.type === 'integer') valid = Number.isInteger(value) && value >= field.minimum && value <= field.maximum;
+      else if (field.type === 'number') valid = Number.isFinite(value);
       else if (field.type === 'boolean') valid = typeof value === 'boolean';
       else valid = typeof value === 'string' && (!field.enum || field.enum.includes(value))
         && (field.maxLength === undefined || value.length <= field.maxLength) && (!field.minLength || !!value.trim());
@@ -84,13 +90,21 @@ window.WiciAssistantTools = (() => {
     const catalog = window.WiciAssistantCatalog;
     if (name === 'discover_wici') return catalog.discover(args);
     if (name === 'inspect_layer') return catalog.inspectLayer(args);
-    if (name === 'rank_aircraft_provinces') {
-      const result = await window.WiciAssistantMapHost.api('/aircraft/provinces');
+    if (name === 'list_comparison_data') return window.WiciAssistantMapHost.api('/comparisons/datasets');
+    if (name === 'compare_provinces') {
+      const {display, ...query} = args;
+      if (display !== 'none') map.clearComparison();
+      const result = await window.WiciAssistantMapHost.api('/comparisons/provinces?' + new URLSearchParams(query));
       if (!isActive()) throw new Error('Rozmowa została zakończona.');
-      if (!args.show_leader || !result.ok || result.leaders.length !== 1) return {...result, shown: false};
-      const frame = await map.execute('show_place', {place: result.leaders[0].code});
-      if (isActive()) leaveMapDialog();
-      return {...result, shown: frame.province === result.leaders[0].code};
+      if (display === 'none' || !result.ok) return {...result, shown:false};
+      if (display === 'leader' && result.leaders.length !== 1) return {...result, shown:false};
+      if (!result.ranking.some(row => row.value !== null)) return {...result, shown:false};
+      const place = display === 'map' ? 'PL' : result.leaders[0].code;
+      await map.execute('show_place', {place});
+      if (!isActive()) throw new Error('Rozmowa została zakończona.');
+      leaveMapDialog();
+      map.showComparison(result, display, query);
+      return {...result, shown:true, display};
     }
     if (name === 'set_layer_option' || name === 'run_layer_action') {
       const result = await (name === 'set_layer_option' ? catalog.selectOption(args, isActive) : catalog.runAction(args, isActive));

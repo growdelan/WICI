@@ -32,6 +32,7 @@ from wici.moving_ingestion import MovingIngestion
 from wici.places import PlaceLookup
 from wici.places import router as places_router
 from wici.position_quality import PositionQuality
+from wici.province_comparisons import router as comparisons_router
 from wici.radar import RadarService, RadarUnavailable
 from wici.replay_requests import ReplayRequests
 from wici.repository import Repository
@@ -204,6 +205,7 @@ def create_app(demo=False, root=ROOT, config=None, client=None):
     app.include_router(create_replay_router(root, demo))
     app.include_router(create_assistant_router(config, demo))
     app.include_router(places_router)
+    app.include_router(comparisons_router)
 
     @app.middleware('http')
     async def security(request,call_next):

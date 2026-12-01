@@ -95,10 +95,12 @@ test('house number and national ranking select verified map frames', {timeout: 6
     assert.equal(address.street_or_address, 'Forteczna 16');
     assert.deepEqual(address.camera, {lat:50.82286, lon:16.28279, zoom:18});
     await assert.rejects(run('show_place', {place:'Forteczna 99999', kind:'address'}), /Brak potwierdzenia/);
-    const leader = {code:'14',name:'mazowieckie',count:3};
-    let leaders = [leader,{code:'02',name:'dolnośląskie',count:3}];
-    await env.page.route('**/api/aircraft/provinces', route => route.fulfill({json:{ok:true, leaders}}));
-    const rank = show_leader => run('rank_aircraft_provinces', {show_leader});
+    const leader = {code:'14',name:'mazowieckie',value:3};
+    let leaders = [leader,{code:'02',name:'dolnośląskie',value:3}];
+    await env.page.route('**/api/comparisons/provinces?**', route => route.fulfill({json:{ok:true, leaders,
+      ranking:leaders, metric:'Samoloty', operation:'count', unit:'szt.', source:'test', as_of:'2026-12-01T10:00:00Z'}}));
+    const rank = show => run('compare_provinces', {dataset:'aircraft', metric:'records', operation:'count',
+      order:'desc', display:show ? 'leader' : 'none'});
     assert.equal((await rank(true)).shown, false);
     leaders = [leader];
     assert.equal((await rank(false)).shown, false);
@@ -106,7 +108,35 @@ test('house number and national ranking select verified map frames', {timeout: 6
     assert.equal((await rank(true)).shown, true);
     assert.equal(await env.page.locator('#province').inputValue(), '14');
     const restored = await run('move_map', {direction:'back'});
+    assert.equal(await env.page.locator('.assistant-comparison-key').count(), 0);
     assert.equal(restored.street_or_address, 'Forteczna 16');
     assert.deepEqual(restored.camera, address.camera);
+  } finally {await env.close();}
+});
+
+test('weather metrics from the catalogue colour the national map even when another province was selected', {timeout:60000}, async () => {
+  const env = await setup(8);
+  try {
+    const run = (name, args) => env.page.evaluate(([tool, input]) => window.WiciAssistantTools.execute(tool, input), [name, args]);
+    await run('show_place', {place:'02'});
+    const {datasets} = await run('list_comparison_data', {});
+    const wind = datasets.find(d => d.dataset === 'weather');
+    assert.ok(wind.available && wind.demo);
+    const metric = wind.metrics.find(m => m.metric === 'wind_speed');
+    assert.ok(metric.operations.includes('mean'));
+    const result = await run('compare_provinces', {dataset:wind.dataset, metric:metric.metric,
+      operation:'mean', order:'asc', display:'map'});
+    assert.ok(result.shown && result.demo);
+    assert.equal(result.ranking.length,16);
+    assert.ok(result.ranking.some(r => r.value === null));
+    assert.equal(await env.page.locator('#province').inputValue(), '');
+    const key = env.page.locator('.assistant-comparison-key');
+    assert.match(await key.innerText(), /Średnia.*wiatru/s);
+    assert.match(await key.innerText(), /brak danych/);
+    const context = (await run('get_map_context', {})).comparison;
+    assert.equal(context.dataset, 'weather');
+    assert.equal(context.metric, 'wind_speed');
+    await key.getByRole('button', {name:'Zamknij'}).click();
+    assert.equal(await key.count(), 0);
   } finally {await env.close();}
 });
