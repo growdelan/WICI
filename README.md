@@ -24,6 +24,8 @@ Zakładka **Analiza** łączy katalog komunikatów, wodowskazów IMGW, stacji GI
 
 **Ortofotomapa w odtwarzaczu lotów 3D (v0.40.0).** Przybliż dowolne miejsce w Polsce na trasie lotu, żeby zobaczyć zdjęcia lotnicze GUGiK pod warstwą radaru. Ostatnio oglądane fragmenty wracają z pamięci, a bez internetu nadal możesz odtworzyć zapisany lot na lokalnym podkładzie. [Instrukcja odtwarzacza](docs/flight-replay.md).
 
+**Asystent głosowy (v0.41.0).** Powiedz „Przybliż Wałbrzych”, a potem „Pokaż tam Forteczną 16”. Możesz też przełączać warstwy i porównywać dane województw na mapie. WICI pokazuje transkrypcję, wykonuje polecenie i wyświetla wynik tekstem. [Uruchomienie i przykładowe polecenia](#asystent-głosowy).
+
 Obejrzyj [film prezentujący, czym jest WICI](https://www.youtube.com/watch?v=zIEp2ceINj4).
 
 Opcjonalna warstwa NEPTUN rozszerza widok o Ukrainę: obszary alarmów oraz doniesienia o dronach, rakietach i innych zagrożeniach.
@@ -75,6 +77,7 @@ W polu **„Obszar danych”** wybierz województwo albo **„Cała Polska”**.
 | --- | --- | --- |
 | Komunikaty IMGW, RSO, RCB i Straży Granicznej | Lista publikacji, mapa obszarów, treść, daty i historia wersji | Nie |
 | Mapa OpenStreetMap i granice PRG | Drogi, miejscowości, województwa i powiaty | Nie |
+| Asystent głosowy | Polskie polecenia głosowe, nawigacja, obsługa warstw i porównania na mapie | Tak, OpenAI |
 | Pogoda IMGW / Open-Meteo | Pomiary i prognozy wiatru oraz opadów, wybór godziny prognozy | Nie |
 | Jakość powietrza GIOŚ | Godzinowe stężenia, punkty według oficjalnego indeksu, legenda i tabela wyników stacji | Nie |
 | Sentinel-2 — przed / po | Dwie wybrane obserwacje RGB L2A 10 m, suwak i maski SCL; CDSE OAuth | Tak, backend |
@@ -145,7 +148,19 @@ Uruchom WICI w trybie zwykłym. W górnym pasku wybierz **Asystent**, wklej kluc
 
 W panelu najpierw zobaczysz transkrypcję. Jeśli na mapie wybrano miasto, WICI podpowiada modelowi jego nazwę i nazwy dzielnic z lokalnej kopii PRNG. Następnie WICI wykonuje działania i wyświetla odpowiedź w historii rozmowy. Mikrofon wraca do nasłuchu po wyświetleniu wyniku. **Wycisz** wstrzymuje nasłuch. **Zakończ** lub zamknięcie panelu zatrzymuje rozmowę. Panel działa również w widoku lotu 3D.
 
-Przykładowe polecenia w jednej rozmowie
+### Czym można sterować w v0.41.0
+
+| Obszar | Dostępne działania |
+| --- | --- |
+| Nawigacja | Otwórz Sytuację, Analizę lub Źródła. Wyszukaj miejscowość, dzielnicę, ulicę albo adres w Polsce. Przesuń mapę, przybliż ją lub wróć do poprzedniego kadru. |
+| Warstwy mapy | Włączaj i wyłączaj 20 przełączników z panelu. Obejmują komunikaty, IODA, radar, wyładowania, wiatr, opady, GIOŚ, wodowskazy, ostrzeżenia hydrologiczne, Sentinel-2, Sentinel-5P, zalania GFM, zobrazowania po katastrofach, FIRMS, EFFIS, podkład OpenStreetMap, ruch TomTom, utrudnienia GDDKiA, autobusy i kolej. Możesz też zmieniać ustawienia dostępne dla danej warstwy, np. godzinę prognozy lub linię autobusową. |
+| Pozostałe pozycje panelu | Wybierz rozpoznany rejs pasażerski lub otwórz odtwarzacz meteorów. Statki AIS można włączyć głosowo z filtrem typów cywilnych i wyłączyć głosowo w obu trybach. Dla alertów NEPTUN i jakości pozycji GNSS możesz zapytać o stan źródła. Ich warstwy włącza się ręcznie. |
+| Analiza | Wyszukuj komunikaty, obszary PRG, wodowskazy IMGW i stacje GIOŚ. Otwórz kartę obiektu lub zapytaj o zmianę pomiaru w okresie, dla którego są próbki. |
+| Porównania województw | Zapytaj o liczebność, a dla zbiorów z pomiarami także o średnią, minimum, maksimum lub próg. WICI może podać wynik tekstem, pokolorować mapę lub przybliżyć województwo z najwyższym wynikiem. |
+
+Do porównań jest 11 zbiorów. Obejmują obserwowane samoloty, pomiary pogody, pierwszą godzinę prognozy, stacje hydrologiczne, aktywne ostrzeżenia hydrologiczne, stacje GIOŚ, utrudnienia GDDKiA, stacje kolejowe, wykrycia FIRMS, regionalne zdarzenia IODA i publikacje WICI. Zbiory GIOŚ i kolei pozwalają tu porównać liczbę stacji. Zapytaj „Jakie dane mogę porównać dla województw?”, żeby sprawdzić dostępność źródeł i miar w swojej konfiguracji.
+
+### Przykładowe polecenia w jednej rozmowie
 
 - „Przybliż Wałbrzych”, a potem „znajdź tam dzielnicę Podzamcze”. WICI zapamięta miasto, przybliży punkt dzielnicy i podpisze go na mapie. W zwykłym trybie pobiera wyniki z Państwowego Rejestru Nazw Geograficznych GUGiK. Ponowne zapytanie może wykorzystać wynik z ostatnich 10 minut. „Sprawdź jeszcze raz w aktualnym rejestrze” wymusza odczyt. Przy niedostępności GUGiK aplikacja podaje źródło zastępcze i korzysta z lokalnej kopii. [Źródło i zakres rejestru](THIRD_PARTY_NOTICES.md#wyszukiwanie-miejscowości-i-części-miast)
 - „Pokaż ulicę Kasztelańską w Wałbrzychu”, a potem „pokaż tam Forteczną 16”. WICI wyszukuje ulicę lub punkt adresowy w GUGiK i zaznacza go na mapie. Przy adresie sprawdza także numer budynku. [Wyszukiwanie adresów i ulic GUGiK](https://services.gugik.gov.pl/uug/opis.html)
@@ -341,9 +356,15 @@ uv run --locked ruff check .
 Testy Python działają offline. Z dostępnym Node.js możesz również uruchomić testy interfejsu:
 
 ```sh
-node --test tests/ui_*.test.cjs
+node --test tests/*.test.cjs
 node tests/ships_ui.cjs
 node tests/buses_ui.cjs
+```
+
+Testy asystenta w Chromium obejmują przebieg rozmowy, wyszukiwanie na mapie, loty pasażerskie i zgodność przełączników z ręcznym kliknięciem. Wymagają Playwright, Chromium i modułu `pngjs`. Korzystają z izolowanego serwera i testowych odpowiedzi usług.
+
+```sh
+node --test --test-concurrency=1 tests/assistant*browser.cjs
 ```
 
 Test hydrologii z pełnym `app.js`, jego harmonogramem i rzeczywistym Leaflet: `node --test tests/hydro_browser.cjs` (wymaga Playwright/Chromium; [szczegóły](docs/hydrology.md#regresje-interfejsu)). Uruchamia własny, odizolowany serwer demo.
