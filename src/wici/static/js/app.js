@@ -112,7 +112,9 @@ function syncCommunicationMapVisibility(){
 for(const id of ['communications-enabled','ioda-enabled','ioda-communications'])$(id)?.addEventListener('change',syncCommunicationMapVisibility);
 syncCommunicationMapVisibility();
 function highlightMap(id,pan=true){let bounds=null;for(const o of state.layers){const selected=o.events.includes(id);o.layer.setStyle({...o.style,weight:selected?4:2,fillOpacity:selected?.5:.25});if(selected){o.layer.bringToFront();const b=o.layer.getBounds();if(b.isValid())bounds=bounds?bounds.extend(b):b;}}if(pan&&bounds&&communicationMapVisible()){const panel=$('detail-panel');const drawerWidth=panel&&!panel.hidden?(panel.getBoundingClientRect?.().width||0):0;const mapWidth=state.map.getSize?.().x||0;const left=drawerWidth&&mapWidth-drawerWidth>220?drawerWidth+44:30;state.map.fitBounds(bounds,{paddingTopLeft:[left,90],paddingBottomRight:[30,45],maxZoom:9});}}
-for(const tab of document.querySelectorAll('.tab'))tab.addEventListener('click',()=>{
+function changeView(view) {
+ const tab=[...document.querySelectorAll('.tab')].find(item=>item.dataset.view===view);
+ if(!tab)throw new Error('Nieznany widok WICI.');
  state.view=tab.dataset.view;
  for(const v of document.querySelectorAll('.view'))v.hidden=v.id!==(state.view==='analysis'?'situation':state.view);
  for(const t of document.querySelectorAll('.tab')){const active=t===tab;t.classList.toggle('active',active);if(active)t.setAttribute('aria-current','page');else t.removeAttribute('aria-current');}
@@ -120,7 +122,35 @@ for(const tab of document.querySelectorAll('.tab'))tab.addEventListener('click',
  syncWorkspace();syncCommunicationMapVisibility();if($('fires-enabled').checked)renderFires();syncTraffic();syncGddkia();syncOsm();syncWeather();
  if(state.view==='analysis'){++state.effisRequest;if(state.effisLayer)clearEffis();}else if(state.view==='situation'&&$('effis-enabled').checked)loadEffis();
  if(state.map)setTimeout(()=>state.map.invalidateSize(),0);
-});
+}
+for(const tab of document.querySelectorAll('.tab'))tab.addEventListener('click',()=>changeView(tab.dataset.view));
+
+let initializingMap=null;
+function ensureMap() {
+ if(mapReady)return Promise.resolve();
+ initializingMap??=initMap().then(()=>{if(mapReady)window.WiciAssistantMap?.observeMap(state.map);}).finally(()=>{initializingMap=null;});
+ return initializingMap;
+}
+window.WiciAssistantMapHost={
+ api, geometries:state.geometries, map:()=>state.map, view:()=>state.view,
+ day:()=>state.day, mode:()=>state.health.mode, province:()=>window.WiciRegion?.code()||'',
+ selectedCommunication(){
+  const item=state.communications.find(record=>record.id===state.selected);
+  return item&&!$('detail-panel').hidden?{type:'communication',ref:'communication:'+item.id,source_id:item.source_id,label:item.title}:null;
+ },
+ async openView(view,check=()=>{}){
+  if(view!=='sources'){await ensureMap();if(!mapReady)throw new Error('Mapa nie jest jeszcze dostępna.');}
+  check();
+  if(state.view!==view)changeView(view);
+  if(view==='analysis')syncWorkspace();
+ },
+ async setProvince(code,fit){
+  const changed=window.WiciRegion.code()!==code;
+  window.WiciRegion.select(code,{fit});
+  if(changed){syncIoda();await Promise.all([loadCommunications(),loadFires()]);}
+ },
+ featureBounds:feature=>L.geoJSON(feature).getBounds(),
+};
 async function changeDay(value){window.WiciAtlas?.resetDetails();communicationPresentationKey=null;state.day=value;$('selected-day').value=value;syncIoda();$('include-active').checked=value===serverDay()&&(window.WiciPreferences?.value('include-active',state.health.mode==='demo')??(state.health.mode==='demo'));$('include-active').disabled=value!==serverDay();window.WiciAtlas?.updateFilterSummary();state.selected=null;$('details').replaceChildren(el('p','Wybierz publikację z wybranego dnia.','empty'));await Promise.all([loadCommunications(),loadFires()]);}
 for(const [id,offset] of [['previous-day',-1],['next-day',1]])$(id).addEventListener('click',()=>{const d=new Date(`${$('selected-day').value}T12:00:00Z`);d.setUTCDate(d.getUTCDate()+offset);const value=d.toISOString().slice(0,10);if(value<=serverDay())changeDay(value).catch(error);});
 $('today').addEventListener('click',()=>changeDay(serverDay()).catch(error));
@@ -284,7 +314,7 @@ async function reload(){
  if(loading)return;loading=true;$('refresh').disabled=true;
  try{
   await loadHealth();
-  const mapInit=initMap(),afterMap=mapInit.catch(()=>{});
+  const mapInit=ensureMap(),afterMap=mapInit.catch(()=>{});
   const results=await Promise.allSettled([
    loadSources(),afterMap.then(()=>loadCommunications()),
    mapInit.then(()=>{syncTraffic(false);syncGddkia(false);syncWeather();return loadEffis();}),

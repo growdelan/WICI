@@ -15,6 +15,7 @@ tmp/
 .env.*
 !.env.example
 dist/
+/output/
 build/
 *.egg-info/
 *.sqlite

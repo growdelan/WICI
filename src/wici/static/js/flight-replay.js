@@ -333,9 +333,9 @@ window.WiciFlightReplay = (() => {
       if (active === run && !controller.signal.aborted) setText('radar-time', `${prefix} · kafle niedostępne`);
     }
   }
-  async function open(trigger = document.activeElement, episodeUrl = '/api/flight-replay') {
+  async function open(trigger = document.activeElement, episodeUrl = '/api/flight-replay', assistantRef = null) {
     if (active) return;
-    const run = active = {trigger, abort:new AbortController(), radarLayers:[], radar:undefined,
+    const run = active = {trigger, assistantRef, abort:new AbortController(), radarLayers:[], radar:undefined,
       playing:false, emptyTile:document.createElement('canvas')};
     run.emptyTile.width = run.emptyTile.height = 256;
     const dialog = $('dialog');
@@ -397,5 +397,32 @@ window.WiciFlightReplay = (() => {
     active.viewer.useDefaultRenderLoop = !document.hidden;
     if (!document.hidden) active.viewer.scene.requestRender();
   });
-  return {open, close};
+  function assistantControl(action, {center, offset_seconds} = {}) {
+    if (!active?.assistantRef || !active.viewer || active.failed) throw Error('Odtwarzacz wybranego rejsu nie jest gotowy.');
+    if (action === 'replay_route' || action === 'replay_follow') {
+      setView(active, action === 'replay_route' ? 'overview' : 'follow');
+    } else if (action === 'replay_focus') {
+      if (!Number.isFinite(center?.lat) || !Number.isFinite(center?.lon) ||
+          Math.abs(center.lat) > 90 || Math.abs(center.lon) > 180) throw Error('Wybierz miejsce z katalogu WICI.');
+      setView(active, 'overview');
+      active.viewer.camera.setView({destination:window.Cesium.Cartesian3.fromDegrees(center.lon, center.lat, 3200),
+        orientation:{heading:0, pitch:-Math.PI / 2, roll:0}});
+      active.viewer.scene.requestRender();
+    } else if (action === 'replay_seek') {
+      const duration = Math.floor(active.end - active.start);
+      if (!Number.isInteger(offset_seconds) || offset_seconds < 0 || offset_seconds > duration) {
+        throw Error(`Wybierz sekundę od 0 do ${duration} od początku zapisu.`);
+      }
+      active.time = active.start + offset_seconds;
+      active.last = performance.now();
+      draw(active);
+    } else if (action === 'replay_pause') {
+      pause(active);
+    } else if (action === 'replay_play' && !active.playing) {
+      play();
+    }
+    return {view:active.mode, playing:active.playing, offset_seconds:Math.floor(active.time - active.start),
+      duration_seconds:Math.floor(active.end - active.start)};
+  }
+  return {open, close, assistantControl, assistantSelection:() => active?.assistantRef || null};
 })();

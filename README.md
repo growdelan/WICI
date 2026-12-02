@@ -24,13 +24,15 @@ Zakładka **Analiza** łączy katalog komunikatów, wodowskazów IMGW, stacji GI
 
 **Ortofotomapa w odtwarzaczu lotów 3D (v0.40.0).** Przybliż dowolne miejsce w Polsce na trasie lotu, żeby zobaczyć zdjęcia lotnicze GUGiK pod warstwą radaru. Ostatnio oglądane fragmenty wracają z pamięci, a bez internetu nadal możesz odtworzyć zapisany lot na lokalnym podkładzie. [Instrukcja odtwarzacza](docs/flight-replay.md).
 
+**Asystent głosowy (v0.41.0).** Powiedz „Przybliż Wałbrzych”, a potem „Pokaż tam Forteczną 16”. Możesz też przełączać warstwy i porównywać dane województw na mapie. WICI pokazuje transkrypcję, wykonuje polecenie i wyświetla wynik tekstem. [Uruchomienie i przykładowe polecenia](#asystent-głosowy).
+
 Obejrzyj [film prezentujący, czym jest WICI](https://www.youtube.com/watch?v=zIEp2ceINj4).
 
 Opcjonalna warstwa NEPTUN rozszerza widok o Ukrainę: obszary alarmów oraz doniesienia o dronach, rakietach i innych zagrożeniach.
 
 W **Analizie → Filtry → Kraj: Ukraina** dostępne są regiony, karty alarmów oraz porównanie do pięciu regionów na wspólnej mapie i osi czasu. Osobny przełącznik **Rejestruj historię alarmów Ukrainy** buduje lokalne archiwum od chwili włączenia; luki w odczytach pozostają widoczne. [Historia alarmów i porównanie regionów](docs/ukraine.md#analiza-historia-alarmów-i-porównanie-regionów-v0320).
 
-Pozwala sprawdzić informacje dla wybranego dnia i województwa, otworzyć pełną zapisaną treść oraz przejrzeć historię zmian komunikatu. Dane i historia pozostają na Twoim komputerze. Aplikacja nie wymaga konta WICI ani klucza do modelu AI.
+WICI pozwala sprawdzić informacje dla wybranego dnia i województwa, otworzyć zapisaną treść i przejrzeć historię zmian komunikatu. Podstawowe funkcje działają lokalnie bez konta WICI i klucza OpenAI. Opcjonalny [asystent głosowy](#asystent-głosowy) pozwala sterować mapą i zadawać pytania o dane po polsku.
 
 To pomocniczy przegląd publikacji: nie zapewnia pełnego obrazu sytuacji i nie zastępuje oficjalnych ostrzeżeń ani służb alarmowych.
 
@@ -75,6 +77,7 @@ W polu **„Obszar danych”** wybierz województwo albo **„Cała Polska”**.
 | --- | --- | --- |
 | Komunikaty IMGW, RSO, RCB i Straży Granicznej | Lista publikacji, mapa obszarów, treść, daty i historia wersji | Nie |
 | Mapa OpenStreetMap i granice PRG | Drogi, miejscowości, województwa i powiaty | Nie |
+| Asystent głosowy | Polskie polecenia głosowe, nawigacja, obsługa warstw i porównania na mapie | Tak, OpenAI |
 | Pogoda IMGW / Open-Meteo | Pomiary i prognozy wiatru oraz opadów, wybór godziny prognozy | Nie |
 | Jakość powietrza GIOŚ | Godzinowe stężenia, punkty według oficjalnego indeksu, legenda i tabela wyników stacji | Nie |
 | Sentinel-2 — przed / po | Dwie wybrane obserwacje RGB L2A 10 m, suwak i maski SCL; CDSE OAuth | Tak, backend |
@@ -138,6 +141,66 @@ WICI zapisuje wybrane obiekty w lokalnej bazie także po wyłączeniu warstwy lu
 Włącz **„Warstwy mapy → Ukraina → Ukraina — alerty NEPTUN”**. Widok obejmie Polskę i Ukrainę, pokaże granice obwodów i obszary alarmów. Osobne oznaczenia przedstawiają doniesienia o dronach, rakietach i innych zagrożeniach; kliknięcie pokazuje dostępne szczegóły i czas. Dane są bieżące, niezależne od dnia publikacji i województwa. Przycisk „Pokaż Polskę i Ukrainę” przywraca wspólny widok.
 
 Klucz i rejestracja nie są potrzebne. Pobieranie odbywa się tylko przy włączonej warstwie na widocznej mapie. NEPTUN jest agregatorem z niepełnym pokryciem i możliwymi opóźnieniami; doniesienie nie potwierdza uderzenia, a brak wpisu nie oznacza bezpieczeństwa. Obowiązują oficjalne sygnały alarmowe. Demo pokazuje jawny brak danych tej warstwy. Wyłączenie integracji w konfiguracji: `[sources.ukraine] enabled = false`. [Badanie API, znaczenie oznaczeń i ograniczenia](docs/ukraine.md).
+
+## Asystent głosowy
+
+Uruchom WICI w trybie zwykłym. W górnym pasku wybierz **Asystent**, wklej klucz projektu OpenAI i wybierz **Użyj klucza**. Klucz wpisany w panelu pozostaje w pamięci lokalnego serwera do wybrania **Usuń klucz z pamięci** lub zatrzymania WICI. Wybierz **Rozpocznij rozmowę** i zezwól na dostęp do mikrofonu. Powiedz polecenie i zrób pauzę albo wybierz **Wyślij teraz**.
+
+W panelu najpierw zobaczysz transkrypcję. Jeśli na mapie wybrano miasto, WICI podpowiada modelowi jego nazwę i nazwy dzielnic z lokalnej kopii PRNG. Następnie WICI wykonuje działania i wyświetla odpowiedź w historii rozmowy. Mikrofon wraca do nasłuchu po wyświetleniu wyniku. **Wycisz** wstrzymuje nasłuch. **Zakończ** lub zamknięcie panelu zatrzymuje rozmowę. Panel działa również w widoku lotu 3D.
+
+### Czym można sterować w v0.41.0
+
+| Obszar | Dostępne działania |
+| --- | --- |
+| Nawigacja | Otwórz Sytuację, Analizę lub Źródła. Wyszukaj miejscowość, dzielnicę, ulicę albo adres w Polsce. Przesuń mapę, przybliż ją lub wróć do poprzedniego kadru. |
+| Warstwy mapy | Włączaj i wyłączaj 20 przełączników z panelu. Obejmują komunikaty, IODA, radar, wyładowania, wiatr, opady, GIOŚ, wodowskazy, ostrzeżenia hydrologiczne, Sentinel-2, Sentinel-5P, zalania GFM, zobrazowania po katastrofach, FIRMS, EFFIS, podkład OpenStreetMap, ruch TomTom, utrudnienia GDDKiA, autobusy i kolej. Możesz też zmieniać ustawienia dostępne dla danej warstwy, np. godzinę prognozy lub linię autobusową. |
+| Pozostałe pozycje panelu | Wybierz rozpoznany rejs pasażerski lub otwórz odtwarzacz meteorów. Statki AIS można włączyć głosowo z filtrem typów cywilnych i wyłączyć głosowo w obu trybach. Dla alertów NEPTUN i jakości pozycji GNSS możesz zapytać o stan źródła. Ich warstwy włącza się ręcznie. |
+| Analiza | Wyszukuj komunikaty, obszary PRG, wodowskazy IMGW i stacje GIOŚ. Otwórz kartę obiektu lub zapytaj o zmianę pomiaru w okresie, dla którego są próbki. |
+| Porównania województw | Zapytaj o liczebność, a dla zbiorów z pomiarami także o średnią, minimum, maksimum lub próg. WICI może podać wynik tekstem, pokolorować mapę lub przybliżyć województwo z najwyższym wynikiem. |
+
+Do porównań jest 11 zbiorów. Obejmują obserwowane samoloty, pomiary pogody, pierwszą godzinę prognozy, stacje hydrologiczne, aktywne ostrzeżenia hydrologiczne, stacje GIOŚ, utrudnienia GDDKiA, stacje kolejowe, wykrycia FIRMS, regionalne zdarzenia IODA i publikacje WICI. Zbiory GIOŚ i kolei pozwalają tu porównać liczbę stacji. Zapytaj „Jakie dane mogę porównać dla województw?”, żeby sprawdzić dostępność źródeł i miar w swojej konfiguracji.
+
+### Przykładowe polecenia w jednej rozmowie
+
+- „Przybliż Wałbrzych”, a potem „znajdź tam dzielnicę Podzamcze”. WICI zapamięta miasto, przybliży punkt dzielnicy i podpisze go na mapie. W zwykłym trybie pobiera wyniki z Państwowego Rejestru Nazw Geograficznych GUGiK. Ponowne zapytanie może wykorzystać wynik z ostatnich 10 minut. „Sprawdź jeszcze raz w aktualnym rejestrze” wymusza odczyt. Przy niedostępności GUGiK aplikacja podaje źródło zastępcze i korzysta z lokalnej kopii. [Źródło i zakres rejestru](THIRD_PARTY_NOTICES.md#wyszukiwanie-miejscowości-i-części-miast)
+- „Pokaż ulicę Kasztelańską w Wałbrzychu”, a potem „pokaż tam Forteczną 16”. WICI wyszukuje ulicę lub punkt adresowy w GUGiK i zaznacza go na mapie. Przy adresie sprawdza także numer budynku. [Wyszukiwanie adresów i ulic GUGiK](https://services.gugik.gov.pl/uug/opis.html)
+- „Porównaj na mapie województwa według średniej prędkości wiatru” albo „gdzie najwięcej stacji zmierzyło porywy powyżej 40 km/h?”. Asystent odczytuje katalog zbiorów i jednostek WICI, dobiera sposób liczenia i może pokolorować 16 województw lub przybliżyć lidera. Kolor szary oznacza brak pomiaru. Katalog podaje dostępne zbiory, źródła, jednostki, okresy obserwacji i działania dla uruchomionej konfiguracji. Porównania stacyjne dotyczą dostępnych pomiarów w chwili odczytu.
+- „Porównaj na mapie województwa według średniej prognozowanej prędkości wiatru w pierwszej godzinie prognozy Open-Meteo”, „gdzie w ostatnich 48 godzinach FIRMS wykrył najwięcej anomalii cieplnych?” lub „porównaj liczbę stacji kolejowych w rozkładzie”. WICI przypisuje obserwacje do województw i pokazuje czas odczytu. Dla źródła wyłączonego, nieaktualnego lub z uciętym wynikiem podaje przyczynę braku rankingu.
+- „Otwórz noc meteorów w 3D”, a potem „jak mogę sterować odtwarzaniem?”. Asystent odczytuje dostępne działania z otwartej sceny.
+- „Pokaż województwo, nad którym jest najwięcej samolotów”. WICI porównuje pozycje z jednego krajowego odczytu adsb.fi według granic PRG i przybliża województwo z najwyższą liczbą obserwacji. Przy remisie podaje wszystkie prowadzące województwa.
+- „Pokaż Nową Wieś w gminie Czaplinek”. WICI zawęża wyszukiwanie do gminy w całym rejestrze. Gdy kilka miejsc ma tę samą nazwę, asystent może zapytać o miasto lub gminę.
+- „Włącz dodatkowo warstwę statków” zachowuje ustawienie filtra AIS. Przy zaznaczonym filtrze typów cywilnych WICI włączy warstwę i poda stan AISStream. Pełny widok włącza się ręcznie w panelu Bałtyk. Polecenie „włącz statki cywilne” pozwala jawnie wybrać filtr i włączyć warstwę. Dotychczasowy kadr i pozostałe warstwy zachowają swoje ustawienia. Osobne polecenie „Pokaż Bałtyk” ustawi mapę na obszar źródła.
+- „Jakie warstwy są dostępne?”, „włącz radar opadów”, „ustaw jego widoczność na 40 procent”. Asystent odczytuje nazwy, dostępność, ustawienia i działania z panelu warstw. Może wyszukać opcję w bieżącej liście, np. linię autobusową po wybraniu miasta. Pytanie „co WICI ma dla Wisły?” przeszukuje katalog Analizy, a „pokaż kolejne wyniki” pobiera następną stronę.
+- „Pokaż Dolny Śląsk, włącz wodowskazy i przybliż Kłodzko”. Potem „Znajdź wodowskaz w Kłodzku i sprawdź, jak zmienił się stan wody w ostatnich 24 godzinach”. Analiza korzysta z dostępnych próbek, podaje czas i jednostkę.
+- „Pokaż rejsy w promieniu 30 kilometrów od Krakowa”. Potem „Wybierz pierwszy i podążaj za nim w 3D”, „Oddal kamerę” lub „Wróć do mapy”. Lista obejmuje świeże pozycje, które WICI potrafi przypisać do obsługiwanych linii pasażerskich. Podążanie wymaga wysokości i pozycji z ostatnich 30 sekund.
+- „Odtwórz ostatni odcinek tego rejsu”. Gdy zapis jest dostępny, możesz powiedzieć „Pokaż całą trasę” lub „Przybliż lotnisko w Balicach”. Jeśli brakuje zapisu, polecenie „Zbieraj od teraz” wykorzystuje funkcję rejestrowania dostępną w odtwarzaczu.
+
+Aby zachować klucz między uruchomieniami, ustaw zmienną środowiskową `OPENAI_API_KEY` przed startem albo dodaj poniższą sekcję do lokalnego pliku `config.local.toml`.
+
+```toml
+[assistant]
+api_key = "TWÓJ_KLUCZ_API_OPENAI"
+```
+
+Rozmowa wymaga internetu. WICI wysyła nagranie polecenia do OpenAI, gdzie model `gpt-transcribe` rozpoznaje słowa. Domyślny model sterujący `gpt-6.1-terra` otrzymuje tekst rozmowy, kontekst mapy i wyniki narzędzi przez Responses API. Projekt API musi mieć dostęp do obu modeli. Tryb demonstracyjny działa offline. [Rozpoznawanie nagrań](https://developers.openai.com/api/docs/guides/speech-to-text) · [GPT-6.1 Terra](https://developers.openai.com/api/docs/models/gpt-6.1-terra)
+
+### Dodanie warstwy widocznej dla asystenta
+
+W panelu `#layer-panel` oznacz główną kontrolkę warstwy atrybutem `data-wici-layer`. Podaj rodzaj danych, zasięg i znaczenie pól. Panel i asystent korzystają z tej samej deklaracji. Przykład warstwy pomiarowej:
+
+```html
+<section>
+  <label><input id="lake-stations" type="checkbox" data-wici-layer="Jeziora"
+    data-layer-kind="stacje pomiarowe" data-layer-area="Mazury"
+    data-layer-fields="Temperatura wody na stacjach (°C), czas pomiaru"> Temperatura jezior</label>
+  <label>Stacja <select id="lake-station"></select></label>
+  <button type="button" id="lake-focus" data-assistant-action>Pokaż wybraną stację</button>
+</section>
+```
+
+Asystent korzysta z tych samych zdarzeń co użytkownik. Odczytuje listę stacji po jej wypełnieniu przez moduł, respektuje stan kontrolek i widzi warstwę także po dodaniu jej do działającej strony. Umieść kontrolki w sekcji warstwy lub wewnątrz `data-layer-scope`. Przyciski wywoływane przez asystenta oznacz `data-assistant-action`. Warstwy z własnym odtwarzaczem mogą wskazać dialog przez `aria-controls`. Tryby `action`, `summary` i `specialist` pokazują działania i odczyty udostępnione dla danego widoku. Jeśli warstwa ma własny sposób włączania, oznacz jej główną kontrolkę `data-layer-toggle`. Podczas inicjalizacji mapy moduł przypisuje tej kontrolce funkcję `wiciSetEnabled(enabled)`, która aktualizuje panel i zwraca status źródła.
+
+Jeśli źródło ma rekordy do porównań wojewódzkich, dodaj definicję `Dataset` w `src/wici/province_comparisons.py`. Pole `layers` wiąże zbiór z identyfikatorami kontrolek. Definicja określa odczyt danych, lokalizację oraz miary z jednostkami. Liczenie, średnia, minimum, maksimum, filtry progowe i prezentacja wyniku na mapie są wspólne. Warstwa udostępniająca same kafle może od razu zgłosić wybór daty, widoczność i odtwarzanie. Porównanie ilościowe jej pikseli wymaga udostępnienia miary przez moduł.
 
 ## Konfiguracja i klucze API
 
@@ -293,9 +356,15 @@ uv run --locked ruff check .
 Testy Python działają offline. Z dostępnym Node.js możesz również uruchomić testy interfejsu:
 
 ```sh
-node --test tests/ui_*.test.cjs
+node --test tests/*.test.cjs
 node tests/ships_ui.cjs
 node tests/buses_ui.cjs
+```
+
+Testy asystenta w Chromium obejmują przebieg rozmowy, wyszukiwanie na mapie, loty pasażerskie i zgodność przełączników z ręcznym kliknięciem. Wymagają Playwright, Chromium i modułu `pngjs`. Korzystają z izolowanego serwera i testowych odpowiedzi usług.
+
+```sh
+node --test --test-concurrency=1 tests/assistant*browser.cjs
 ```
 
 Test hydrologii z pełnym `app.js`, jego harmonogramem i rzeczywistym Leaflet: `node --test tests/hydro_browser.cjs` (wymaga Playwright/Chromium; [szczegóły](docs/hydrology.md#regresje-interfejsu)). Uruchamia własny, odizolowany serwer demo.

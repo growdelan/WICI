@@ -9,6 +9,7 @@ from email.utils import parsedate_to_datetime
 import httpx
 
 from wici.geo import indexed_provinces
+from wici.province_comparisons import DATASETS, compare_snapshot
 from wici.weather import number
 
 AIRCRAFT_URL = 'https://opendata.adsb.fi/api/v3/lat/52.05/lon/19.2/dist/250'
@@ -26,6 +27,16 @@ def in_poland(lat, lon):
                and rings[0].locate(lon, lat, boundary=False)
                and not any(hole.locate(lon, lat, boundary=False) for hole in rings[1:])
                for (left, bottom, right, top), rings in POLYGONS)
+
+
+def province_counts(snapshot):
+    """Keep the original aircraft endpoint's response shape for existing map clients."""
+    result = compare_snapshot(DATASETS['aircraft'], snapshot)
+    def counts(rows):
+        return [{'code': row['code'], 'name': row['name'], 'count': row['value']} for row in rows]
+    metadata = {k: result[k] for k in ('ok', 'source', 'as_of', 'message') if k in result}
+    return {**metadata, 'ranking': counts(result['ranking']), 'leaders': counts(result['leaders']),
+            'total': sum(row['value'] for row in result['ranking'])}
 
 
 def label(value, maximum=32):

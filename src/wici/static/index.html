@@ -32,19 +32,30 @@
 <link rel="stylesheet" href="/static/css/flight-replay.css">
 <link rel="stylesheet" href="/static/css/meteor-night.css">
 <script defer src="/static/vendor/leaflet/leaflet.js"></script><script defer src="/static/js/region.js"></script><script defer src="/static/js/requests.js"></script><script defer src="/static/js/weather.js"></script><script defer src="/static/js/hydro.js"></script><script defer src="/static/js/gfm-auto.js"></script><script defer src="/static/js/sentinel2.js"></script><script defer src="/static/js/sentinel5p.js"></script><script defer src="/static/js/gfm.js"></script><script defer src="/static/js/gios.js"></script><script defer src="/static/js/radar.js"></script><script defer src="/static/js/lightning.js"></script><script defer src="/static/js/ukraine.js"></script><script defer src="/static/js/position-quality.js"></script><script defer src="/static/js/tracking.js"></script><script defer src="/static/js/aircraft.js"></script><script defer src="/static/js/buses.js"></script><script defer src="/static/js/ships.js"></script><script defer src="/static/js/trains.js"></script><script defer src="/static/js/imagery.js"></script><script defer src="/static/js/ioda.js"></script><script defer src="/static/js/layers.js"></script><script defer src="/static/js/atlas.js"></script><script defer src="/static/js/workspace-sources.js"></script><script defer src="/static/js/workspace-store.js"></script><script defer src="/static/js/workspace-table.js"></script><script defer src="/static/js/workspace-motion.js"></script><script defer src="/static/js/workspace-alerts.js"></script><script defer src="/static/js/workspace-map.js"></script><script defer src="/static/js/workspace-timeline.js"></script><script defer src="/static/js/object-card.js"></script><script defer src="/static/js/workspace-views.js"></script><script defer src="/static/js/workspace-dossier-relations.js"></script><script defer src="/static/js/workspace-dossiers.js"></script><script defer src="/static/vendor/cytoscape/cytoscape.min.js"></script><script defer src="/static/js/workspace-graph.js"></script><script defer src="/static/js/workspace-areas.js"></script><script defer src="/static/js/workspace-rules.js"></script><script defer src="/static/js/workspace-events.js"></script><script defer src="/static/js/workspace-controller.js"></script><script defer src="/static/js/app.js"></script>
+<link rel="stylesheet" href="/static/css/assistant.css">
+<script defer src="/static/js/assistant-map.js"></script>
+<script defer src="/static/js/assistant-flights.js"></script>
+<script defer src="/static/js/assistant-catalog.js"></script>
+<script defer src="/static/js/assistant-tools.js"></script>
+<script defer src="/static/js/assistant.js"></script>
 </head>
 <body>
 <a class="skip-link" href="#main-content">Przejdź do treści</a>
 <header class="topbar">
   <a class="brand" href="/" aria-label="WICI — strona główna"><span class="brand-copy"><img class="brand-logo" src="/static/brand/logo.svg" alt="WICI" width="310" height="96"><span>Sytuacja i ostrzeżenia</span></span></a>
-  <div class="topbar-actions"><div class="clock"><span id="mode" class="mode-pill">Łączenie…</span><time id="clock"></time></div><button type="button" id="theme-toggle" class="theme-toggle" aria-label="WICI Noc — motyw ciemny" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14A8.5 8.5 0 0 1 10 3.5 8.5 8.5 0 1 0 20.5 14Z"></path></svg><span id="theme-label">WICI Noc</span></button><button type="button" id="refresh" class="refresh" aria-label="Odśwież widok"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/static/icons.svg#refresh"></use></svg><span>Odśwież widok</span></button></div>
+  <div class="topbar-actions">
+    <button type="button" id="assistant-toggle" aria-label="Asystent głosowy" aria-expanded="false" aria-controls="assistant-panel">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"></rect><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8"></path></svg>
+      <span>Asystent</span>
+    </button>
+    <div class="clock"><span id="mode" class="mode-pill">Łączenie…</span><time id="clock"></time></div><button type="button" id="theme-toggle" class="theme-toggle" aria-label="WICI Noc — motyw ciemny" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14A8.5 8.5 0 0 1 10 3.5 8.5 8.5 0 1 0 20.5 14Z"></path></svg><span id="theme-label">WICI Noc</span></button><button type="button" id="refresh" class="refresh" aria-label="Odśwież widok"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/static/icons.svg#refresh"></use></svg><span>Odśwież widok</span></button></div>
 </header>
 <div id="demo-banner" class="demo-banner" hidden></div>
 <div id="global-status" role="status" aria-live="polite"></div>
 <div class="app-shell">
 <nav class="side-rail" aria-label="Widoki">
   <button type="button" class="tab active" data-view="situation" aria-current="page"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/static/icons.svg#map"></use></svg><span class="rail-label">Sytuacja</span></button>
-  <button type="button" class="tab" data-view="analysis"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/static/icons.svg#sliders"></use></svg><span class="rail-label">Analiza</span></button>
+  <button type="button" class="tab" data-view="analysis" data-assistant-tool="search_objects" data-assistant-tool-label="Znajdź komunikaty, stacje i obszary w Analizie"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/static/icons.svg#sliders"></use></svg><span class="rail-label">Analiza</span></button>
   <button type="button" class="tab" data-view="sources"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/static/icons.svg#database"></use></svg><span class="rail-label">Źródła</span></button>
   <span class="rail-local" aria-label="Aplikacja lokalna">PL</span>
 </nav>
@@ -67,16 +78,16 @@
     <details class="day-context"><summary>O tym widoku</summary><p id="day-note" class="muted"></p></details>
   </aside>
   <section class="map-panel" aria-label="Mapa obszarów publikacji">
-    <div id="map" tabindex="0" aria-label="Interaktywna mapa sytuacji"></div>
+    <div id="map" tabindex="0" aria-label="Interaktywna mapa sytuacji" data-assistant-tool="show_place" data-assistant-tool-label="Wyszukaj miejscowości, dzielnice, ulice i adresy na mapie"></div>
     <div id="meteor-night-map-prompt" hidden><span role="status">Wskaż na mapie miejsce obserwacji nieba.</span><button id="meteor-night-pick-center" type="button">Użyj środka mapy</button><button id="meteor-night-pick-cancel" type="button">Anuluj</button></div>
     <div id="atlas3d-scene" aria-label="Mapa 3D terenu, budynków i drzew" hidden></div>
     <button id="atlas3d-toggle" type="button" aria-pressed="false" aria-controls="atlas3d-scene">Widok 3D</button>
     <aside id="atlas3d-info" hidden><p>Przybliż kółkiem lub gestem. Obrót: Ctrl + przeciągnięcie / dwa palce. Teren, budynki i drzewa; pozostałe warstwy dostępne w 2D.</p><p id="atlas3d-imagery"></p><p id="atlas3d-status" role="status" aria-live="polite"></p></aside>
     <div class="map-heading"><strong id="map-title">Mapa sytuacji</strong><span id="map-subtitle">Komunikaty i warstwy danych</span></div>
-<details id="layer-panel" class="layer-panel"><summary><strong>Warstwy</strong><span id="layer-selection" aria-live="polite">· 0 aktywnych</span></summary><div class="layer-panel-body">
+<details id="layer-panel" data-assistant-tool="compare_provinces" data-assistant-tool-label="Porównaj samoloty, pogodę i inne dane według województw" class="layer-panel"><summary><strong>Warstwy</strong><span id="layer-selection" aria-live="polite">· 0 aktywnych</span></summary><div class="layer-panel-body">
 <p class="layer-count-note muted">Liczone są dostępne, włączone warstwy danych. Podkład i opcje pomocnicze poza licznikiem. Rozwinięcie grupy otwiera ustawienia.</p>
 <section class="communications-controls" aria-label="Podstawowa nakładka komunikatów">
-<label class="check"><input type="checkbox" id="communications-enabled" checked aria-describedby="communications-note"> <strong>Komunikaty i ostrzeżenia</strong></label>
+<label class="check"><input type="checkbox" id="communications-enabled" data-layer-tools="search_objects open_object" data-wici-layer="Komunikaty i ostrzeżenia" data-layer-kind="publikacje i obszary" data-layer-area="Polska" data-layer-fields="Komunikaty RSO, RCB, IMGW i SG, daty publikacji, przypisane obszary." checked aria-describedby="communications-note"> <strong>Komunikaty i ostrzeżenia</strong></label>
 <small id="communications-note">Karteczki komunikatów i kolorowane obszary na mapie. Lista publikacji pozostaje dostępna.</small>
 <p id="communications-status" role="status">Nakładka komunikatów włączona.</p>
 </section>
@@ -84,7 +95,7 @@
 <details class="layer-progress-panel" open><summary id="layer-progress-summary">Postęp warstw</summary><div id="layer-progress"></div><small>Wyniki pojawiają się niezależnie. Źródła z pełnym zestawem krajowym pobieramy wspólnie i filtrujemy lokalnie; obrazy przycinamy do regionu.</small></details>
 <details class="layer-group"><summary>Pogoda</summary><div class="layer-group-body"><section class="radar-controls" aria-label="Radar opadów RainViewer">
 <div class="weather-heading"><strong>Radar opadów</strong><span class="badge">Historia · RainViewer</span></div>
-<div class="weather-toolbar"><label class="check"><input type="checkbox" id="radar-enabled"> Radar opadów</label><button type="button" id="radar-play" aria-pressed="false">▶ Odtwarzaj radar</button></div>
+<div class="weather-toolbar"><label class="check"><input type="checkbox" id="radar-enabled" data-wici-layer="Radar" data-layer-kind="raster" data-layer-area="Polska i otoczenie" data-layer-fields="RainViewer, klatki historyczne odbiciowości radarowej (dBZ)."> Radar opadów</label><button type="button" data-assistant-action id="radar-play" aria-pressed="false">▶ Odtwarzaj radar</button></div>
 <div class="weather-timeline"><label for="radar-hour">Historia radaru <output id="radar-time">Brak klatki</output></label><input type="range" id="radar-hour" min="0" max="0" value="0" step="1" disabled aria-label="Klatka radaru"><small>Około 2 godzin historii · odstęp 10 minut · czas klatki kompozytu, nie każdego skanu.</small></div>
 <label class="radar-opacity">Widoczność warstwy<input id="radar-opacity" type="range" min="20" max="90" value="65" step="5" aria-label="Widoczność radaru"></label>
 <p id="radar-status" role="status" aria-live="polite">Radar wyłączony.</p>
@@ -93,7 +104,7 @@
 <details class="layer-info"><summary>Opis i ograniczenia</summary><small>Echa radarowe wskazują obszar opadów, także śniegu. Kolory nie są sumą w mm ani ostrzeżeniem. Przezroczysty obszar może oznaczać brak echa lub brak danych. Dostęp osobisty/edukacyjny, bez gwarancji ciągłego pokrycia. Polska i otoczenie; przybliżenie skaluje obraz, nie zwiększa jego dokładności. Oś radaru jest niezależna od prognozy Open-Meteo i dnia publikacji. <a href="https://www.rainviewer.com/api/transition-faq.html" target="_blank" rel="noopener noreferrer">Warunki i limity</a></small></details>
 </section><section class="lightning-controls" aria-label="Wykryte wyładowania EUMETSAT">
 <div class="weather-heading"><strong>Wykryte wyładowania</strong><span class="badge">EUMETSAT · LI AFA</span></div>
-<label class="check"><input type="checkbox" id="lightning-enabled"> Aktywność wyładowań EUMETSAT</label>
+<label class="check"><input type="checkbox" id="lightning-enabled" data-wici-layer="Wyładowania" data-layer-kind="raster" data-layer-area="Polska i otoczenie" data-layer-fields="EUMETSAT LI AFA, obszar aktywności wyładowań w pięciominutowych okresach."> Aktywność wyładowań EUMETSAT</label>
 <label class="lightning-period">Okres obserwacji<select id="lightning-time" disabled aria-label="Okres wyładowań"><option>Brak danych</option></select></label>
 <p id="lightning-status" role="status" aria-live="polite">Warstwa wyładowań wyłączona.</p>
 <div id="lightning-legend" hidden><strong>Oficjalna legenda AFA</strong><img id="lightning-legend-image" alt="Legenda EUMETSAT LI Accumulated Flash Area"><small>Aktywność na obszarze emisji optycznej; piksele nie są miejscami uderzeń w ziemię.</small></div>
@@ -102,7 +113,7 @@
 </section>
 <section class="gios-controls" aria-label="Jakość powietrza GIOŚ">
 <div class="weather-heading"><strong>Jakość powietrza</strong><span class="badge">GIOŚ · pomiary godzinowe</span></div>
-<label class="check"><input type="checkbox" id="gios-enabled"> Jakość powietrza GIOŚ</label>
+<label class="check"><input type="checkbox" id="gios-enabled" data-layer-tools="search_objects open_object station_readings" data-wici-layer="Jakość powietrza GIOŚ" data-layer-kind="stacje pomiarowe" data-layer-area="Polska" data-layer-fields="GIOŚ, stacje, stanowiska, indeks jakości powietrza oraz stężenia zanieczyszczeń (µg/m³)."> Jakość powietrza GIOŚ</label>
 <p id="gios-status" role="status" aria-live="polite">Warstwa GIOŚ wyłączona.</p>
 <div id="gios-legend" hidden><strong>Oficjalny polski indeks jakości powietrza GIOŚ</strong><div id="gios-legend-items"></div><small>Kolor dotyczy indeksu ogólnego stacji, niezależnie od wybranego zanieczyszczenia. Szary: brak indeksu, błąd, nieustalony czas lub indeks starszy niż 3 h.</small><p id="gios-index-status" role="status" aria-live="polite"></p></div>
 <div id="gios-controls" hidden>
@@ -117,8 +128,8 @@
 </section>
 <section class="hydro-controls" aria-label="Hydrologia IMGW">
 <div class="weather-heading"><strong>Hydrologia</strong><span class="badge">IMGW-PIB · bieżący wykaz</span></div>
-<label class="check"><input type="checkbox" id="hydro-stations"> Wodowskazy</label>
-<label class="check"><input type="checkbox" id="hydro-warnings"> Ostrzeżenia hydrologiczne</label>
+<label class="check"><input type="checkbox" id="hydro-stations" data-layer-tools="search_objects open_object station_readings" data-wici-layer="Wodowskazy" data-layer-kind="stacje pomiarowe" data-layer-area="Polska" data-layer-fields="IMGW, stan wody (cm), przepływ (m³/s), temperatura wody (°C)."> Wodowskazy</label>
+<label class="check"><input type="checkbox" id="hydro-warnings" data-wici-layer="Ostrzeżenia hydro" data-layer-kind="ostrzeżenia obszarowe" data-layer-area="Polska" data-layer-fields="IMGW, stopień, okres obowiązywania i obszary ostrzeżeń hydrologicznych."> Ostrzeżenia hydrologiczne</label>
 <p id="hydro-stations-status" role="status" aria-live="polite">Warstwa wodowskazów wyłączona.</p>
 <div id="hydro-station-controls" hidden><label>Wybierz stację<select id="hydro-station"><option value="">Wybierz wodowskaz</option></select></label><div id="hydro-station-detail"></div></div>
 <p id="hydro-warnings-status" role="status" aria-live="polite">Ostrzeżenia hydrologiczne wyłączone.</p>
@@ -130,11 +141,11 @@
 <section class="weather-controls" aria-label="Wiatr i opady">
 <div class="weather-heading"><strong>Pogoda na mapie</strong><span class="badge">IMGW · Open-Meteo</span></div>
 <div class="weather-toolbar">
-<label class="check"><input type="checkbox" id="weather-wind"> Wiatr</label>
-<label class="check"><input type="checkbox" id="weather-rain"> Opady punktowe</label>
+<label class="check"><input type="checkbox" id="weather-wind" data-wici-layer="Wiatr" data-layer-kind="pomiary i prognozy punktowe" data-layer-area="Polska" data-layer-fields="IMGW i Open-Meteo, prędkość i porywy wiatru (km/h), kierunek (°), czas."> Wiatr</label>
+<label class="check"><input type="checkbox" id="weather-rain" data-wici-layer="Opady punktowe" data-layer-kind="pomiary i prognozy punktowe" data-layer-area="Polska" data-layer-fields="IMGW i Open-Meteo, opad (mm), okres pomiaru lub godzina prognozy."> Opady punktowe</label>
 <label>Źródło<select id="weather-mode"><option value="measurement">Pomiar · IMGW</option><option value="forecast">Prognoza · Open-Meteo</option></select></label>
 <label class="check"><input type="checkbox" id="weather-animation"> Animacja wiatru</label>
-<button type="button" id="weather-play" aria-pressed="false" title="Przełącz na prognozę i odtwarzaj kolejne godziny.">▶ Odtwarzaj prognozę</button>
+<button type="button" data-assistant-action id="weather-play" aria-pressed="false" title="Przełącz na prognozę i odtwarzaj kolejne godziny.">▶ Odtwarzaj prognozę</button>
 </div>
 <div class="weather-timeline"><label for="weather-hour">Czas pogody <output id="weather-time" for="weather-hour">Bieżące pomiary</output></label><input type="range" id="weather-hour" min="0" max="0" value="0" step="1" disabled aria-label="Godzina prognozy"><small id="weather-range">Pomiar: najnowsza dostępna próbka każdej stacji.</small></div>
 <p id="weather-status" role="status" aria-live="polite">Warstwy pogody wyłączone.</p>
@@ -146,7 +157,7 @@
 <small>Źródłem pochodzenia danych jest Instytut Meteorologii i Gospodarki Wodnej – Państwowy Instytut Badawczy. Dane Instytutu Meteorologii i Gospodarki Wodnej – Państwowego Instytutu Badawczego zostały przetworzone. <a href="https://danepubliczne.imgw.pl/apiinfo" target="_blank" rel="noopener noreferrer">IMGW: warunki</a> · <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a></small></details>
 </section></div></details>
 <details class="layer-group" id="ioda-group"><summary>Problemy łączności internetowej</summary><div class="layer-group-body">
-<label class="check"><input type="checkbox" id="ioda-enabled"> Anomalie dostępności internetu · IODA</label>
+<label class="check"><input type="checkbox" id="ioda-enabled" data-wici-layer="Problemy łączności internetowej" data-layer-kind="zdarzenia i szeregi czasowe" data-layer-area="Polska, województwa i sieci ASN" data-layer-fields="IODA, zdarzenia i sygnały dostępności internetu w oknie 24 lub 48 godzin."> Anomalie dostępności internetu · IODA</label>
 <p>Detekcja IODA. Bez przypisywania przyczyny i statusu oficjalnego ostrzeżenia polskich służb.</p>
 <div id="ioda-content" hidden>
 <label class="check"><input type="checkbox" id="ioda-communications"> Pokaż też komunikaty i ostrzeżenia na mapie</label>
@@ -161,14 +172,14 @@
 <small>Źródło: <a href="https://ioda.inetintel.cc.gatech.edu" target="_blank" rel="noopener noreferrer">IODA · Georgia Tech Internet Intelligence Lab</a>. Copyright © 2021–2025 Georgia Tech Research Corporation. All Rights Reserved. Dane przetworzone do lokalnego widoku.</small>
 </div></details>
 <details class="layer-group" id="s5p-group"><summary>Sentinel-5P — atmosfera regionalna</summary><div class="layer-group-body">
-<label class="check"><input type="checkbox" id="s5p-enabled"> Regionalne smugi NO₂, SO₂ i aerozoli</label>
+<label class="check"><input type="checkbox" id="s5p-enabled" data-wici-layer="Sentinel-5P — atmosfera" data-layer-kind="raster" data-layer-area="Polska i otoczenie" data-layer-fields="Sentinel-5P, kolumny NO₂ i SO₂, indeks aerozolowy UVAI, czas i maski jakości."> Regionalne smugi NO₂, SO₂ i aerozoli</label>
 <p id="s5p-status" role="status" aria-live="polite">Warstwa Sentinel-5P wyłączona.</p>
 <p class="s5p-caveat">Obserwacja satelitarna atmosfery w skali regionalnej. Nie opisuje jakości powietrza przy konkretnej ulicy i nie dowodzi emisji z pojedynczego zakładu</p>
 <div id="s5p-controls" hidden>
 <label>Parametr satelitarny<select id="s5p-parameter"><option value="no2">NO₂ — kolumna troposferyczna</option><option value="so2">SO₂ — kolumna całkowita</option><option value="aer_ai">UVAI — indeks aerozolowy</option></select></label>
 <label>Dzień obserwacji (UTC)<input type="date" id="s5p-day"></label>
 <small id="s5p-date-limits">Wyszukiwanie jednego dnia UTC.</small>
-<div class="s5p-actions"><button type="button" id="s5p-search">Wyszukaj obserwacje</button><button type="button" id="s5p-extent">Pokaż cały obszar</button></div>
+<div class="s5p-actions"><button type="button" data-assistant-action id="s5p-search">Wyszukaj obserwacje</button><button type="button" data-assistant-action id="s5p-extent">Pokaż cały obszar</button></div>
 <label>Dostępna obserwacja<select id="s5p-observation" disabled><option value="">Najpierw wyszukaj obserwacje</option></select></label>
 <label>Widoczność warstwy <output id="s5p-opacity-value" for="s5p-opacity">65%</output><input type="range" id="s5p-opacity" min="0" max="100" step="5" value="65" aria-label="Widoczność Sentinel-5P"></label>
 <div id="s5p-legend" hidden><strong id="s5p-legend-title"></strong><div id="s5p-legend-items"></div><p id="s5p-legend-description"></p><small>Skala wizualizacji, nie progi jakości powietrza. Wartości poza zakresem skali mają kolory skrajne.</small></div>
@@ -186,11 +197,11 @@
 <small>Źródło: Copernicus Sentinel-5P / TROPOMI, przetworzone przez WICI. <a href="https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/S5PL2.html" target="_blank" rel="noopener noreferrer">Produkty i pasma CDSE</a> · <a href="https://dataspace.copernicus.eu/terms-and-conditions" target="_blank" rel="noopener noreferrer">Warunki Copernicus Data Space</a></small>
 </details></div></details>
 <details class="layer-group" id="s2-group"><summary>Sentinel-2 — przed / po</summary><div class="layer-group-body">
-<label class="check"><input type="checkbox" id="s2-enabled"> Sentinel-2 — przed / po</label>
+<label class="check"><input type="checkbox" id="s2-enabled" data-wici-layer="Sentinel-2 — przed / po" data-layer-kind="para obrazów satelitarnych" data-layer-area="Wybrany obszar w Polsce" data-layer-fields="Sentinel-2, obserwacje przed i po, daty, pokrycie obszaru i zachmurzenie."> Sentinel-2 — przed / po</label>
 <p id="s2-status" role="status" aria-live="polite">Warstwa Sentinel-2 wyłączona.</p>
 <div id="s2-controls" hidden>
 <button type="button" id="s2-pick" aria-pressed="false">Wskaż punkt na mapie</button>
-<button type="button" id="s2-center">Wybierz środek mapy</button>
+<button type="button" data-assistant-action id="s2-center">Wybierz środek mapy</button>
 <p id="s2-point">Nie wybrano punktu.</p>
 <label>Bok obszaru porównania<select id="s2-size"><option value="2">2 km</option><option value="4" selected>4 km</option><option value="6">6 km</option></select></label>
 <fieldset><legend>Przed — zakres wyszukiwania</legend>
@@ -203,12 +214,12 @@
 <label>Maksymalne zachmurzenie sceny (%)<input type="number" id="s2-cloud" min="0" max="100" value="80"></label>
 <label class="check"><input type="checkbox" id="s2-full-only" checked> Tylko pełny zasięg w katalogu</label>
 <p>Domyślnie ukrywamy obserwacje częściowe i o nieznanym zasięgu. Możesz je pokazać, odznaczając filtr. Pełny zasięg katalogowy nie gwarantuje kompletu pikseli ani braku chmur — rzeczywiste pokrycie sprawdzamy po pobraniu.</p>
-<button type="button" id="s2-search">Wyszukaj obserwacje</button>
+<button type="button" data-assistant-action id="s2-search">Wyszukaj obserwacje</button>
 <p id="s2-before-status"></p>
 <label>Przed<select id="s2-before"><option value="">Wyszukaj i wybierz obserwację</option></select></label>
 <p id="s2-after-status"></p>
 <label>Po<select id="s2-after"><option value="">Wyszukaj i wybierz obserwację</option></select></label>
-<button type="button" id="s2-compare">Porównaj wybrane obserwacje</button>
+<button type="button" data-assistant-action id="s2-compare">Porównaj wybrane obserwacje</button>
 <label class="check"><input type="checkbox" id="s2-quality"> Pokaż maski: chmury (żółte), cienie (fioletowe), śnieg (błękitny)</label>
 <div id="s2-detail"></div>
 <p>RGB B04/B03/B02: 10 m; nominalny powrót około 5 dni, przez chmury oczekiwanie może być dłuższe. CDSE podaje oczekiwaną dostępność do 24 h od obserwacji — bez gwarancji użytecznego obrazu.</p>
@@ -217,18 +228,18 @@
 <a href="https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Overview/Authentication.html" target="_blank" rel="noopener noreferrer">Instrukcja konfiguracji CDSE / OAuth</a>
 </div></div></details>
 <details class="layer-group" id="gfm-group"><summary>Zalania satelitarne — Copernicus GFM</summary><div class="layer-group-body">
-<label class="check"><input type="checkbox" id="gfm-enabled"> Zalania satelitarne — Copernicus GFM</label>
+<label class="check"><input type="checkbox" id="gfm-enabled" data-wici-layer="Zalania satelitarne GFM" data-layer-kind="raster i grupy wykryć" data-layer-area="Polska lub wybrany obszar" data-layer-fields="Copernicus GFM, zasięg zalania, woda referencyjna, maski i czas obserwacji."> Zalania satelitarne — Copernicus GFM</label>
 <p id="gfm-status" role="status" aria-live="polite">Warstwa GFM wyłączona.</p>
 <div id="gfm-controls" hidden>
 <label>Tryb GFM<select id="gfm-mode"><option value="auto">Automatycznie · Polska</option><option value="manual">Wybrana obserwacja / archiwum</option></select></label>
 <p id="gfm-automatic-note">Automatyczny przegląd Polski: obserwacje z ostatnich 48 godzin, katalog sprawdzany co 10 minut przy włączonej warstwie i widocznej mapie. Odczyt początkowy odbywa się stopniowo. Różowe punkty oznaczają grupy wykryć, nie obrys zalania; przybliż mapę do poziomu 10, aby zobaczyć geometrię pikseli 20 m. Każda grupa ma własny czas i informacje o jakości. Brak punktów nie potwierdza braku powodzi.</p>
-<button type="button" id="gfm-klodzko">Wczytaj próbę historyczną: Kłodzko · wrzesień 2024</button>
+<button type="button" data-assistant-action id="gfm-klodzko">Wczytaj próbę historyczną: Kłodzko · wrzesień 2024</button>
 <div id="gfm-manual" hidden>
 <p>Obszar zainteresowania: widoczny prostokąt mapy w Polsce, maks. 0,5° × 0,5° i 4 mln pikseli źródłowych. Przybliż i przesuń mapę, następnie wyszukaj. Maks. 15 dni, 24 produkty; katalog może być niepełny.</p>
 <p id="gfm-area">Nie wybrano jeszcze obszaru.</p>
-<button type="button" id="gfm-recent">Ostatnie 7 dni</button>
+<button type="button" data-assistant-action id="gfm-recent">Ostatnie 7 dni</button>
 <label>Od (UTC)<input type="date" id="gfm-start"></label><label>Do (UTC)<input type="date" id="gfm-end"></label>
-<button type="button" id="gfm-search">Szukaj dla widocznego obszaru mapy</button>
+<button type="button" data-assistant-action id="gfm-search">Szukaj dla widocznego obszaru mapy</button>
 <label>Obserwacja Sentinel-1<select id="gfm-observation"><option value="">Wyszukaj obserwacje</option></select></label>
 </div>
 <label>Widoczność nakładki (0 = niewidoczna, 1 = pełna widoczność)<input type="range" id="gfm-opacity" min="0" max="1" step="0.05" value="0.65"></label>
@@ -241,22 +252,22 @@
 <p><a href="https://global-flood.emergency.copernicus.eu/terms-of-service/" target="_blank" rel="noopener noreferrer">Warunki CEMS i atrybucja</a> · <a href="https://extwiki.eodc.eu/en/GFM" target="_blank" rel="noopener noreferrer">Instrukcja GFM</a>. Kolory i reprojekcja: WICI; wymagane oznaczenie roku produktu widoczne po odczycie.</p>
 </details></div></details>
 <details class="layer-group" id="imagery-group"><summary>Zobrazowania po katastrofach</summary><div class="layer-group-body"><section class="imagery-controls" aria-label="Zobrazowania po katastrofach">
-<label class="check"><input type="checkbox" id="imagery-enabled"> <strong>Zobrazowania po katastrofach</strong></label>
+<label class="check"><input type="checkbox" id="imagery-enabled" data-wici-layer="Zobrazowania po katastrofach" data-layer-kind="katalog zobrazowań" data-layer-area="Okolica wybranego punktu" data-layer-fields="Copernicus EMS Rapid Mapping, dostępne produkty i ich zasięgi."> <strong>Zobrazowania po katastrofach</strong></label>
 <p>Copernicus EMS Rapid Mapping</p>
 <p>Włącz warstwę i kliknij miejsce na mapie. Szukamy materiałów w okolicy do 10 km. Możesz też przesunąć mapę klawiszami strzałek i wybrać jej środek.</p>
-<button type="button" id="imagery-center" disabled>Szukaj w środku mapy</button>
+<button type="button" data-assistant-action id="imagery-center" disabled>Szukaj w środku mapy</button>
 <p id="imagery-location">Nie wybrano miejsca.</p>
 <p id="imagery-status" role="status" aria-live="polite">Warstwa zobrazowań wyłączona.</p>
 <div id="imagery-results" hidden><ul id="imagery-providers" class="imagery-providers" aria-label="Dostępność źródeł"></ul><div id="imagery-gallery" class="imagery-gallery" aria-label="Materiały dla wybranego miejsca"></div></div>
 <details class="layer-info"><summary>Opis i ograniczenia</summary><small>Obrysy wskazują przybliżony zasięg materiałów, nie obszar zniszczeń. Copernicus EMS udostępnia produkty kartograficzne dotyczące katastrof; podgląd może być mapą analizy skutków. Dostępność jest niepełna, a zdjęcia mogą być archiwalne. Data wykonania i publikacji produktu są rozróżniane; brak daty oznacza brak tej informacji u źródła. Warstwa jest niezależna od dnia publikacji. Wyszukiwanie odbywa się wyłącznie po wskazaniu miejsca.</small></details>
 </section></div></details>
 <details class="layer-group"><summary>Pożary</summary><div class="layer-group-body"><section class="fire-controls" aria-label="Warstwa satelitarna NASA FIRMS">
-<label class="check"><input type="checkbox" id="fires-enabled"> <strong>Satelitarne wykrycia pożarów</strong></label>
+<label class="check"><input type="checkbox" id="fires-enabled" data-wici-layer="FIRMS" data-layer-kind="obserwacje punktowe" data-layer-area="Polska" data-layer-fields="NASA FIRMS VIIRS, anomalie cieplne, czas, moc promieniowania (MW) i ufność detekcji."> <strong>Satelitarne wykrycia pożarów</strong></label>
 <label>Okno obserwacji<select id="fires-hours"><option value="24">Ostatnie 24 godziny</option><option value="48">Ostatnie 48 godzin</option></select></label>
 <p id="fires-status" role="status" aria-live="polite">Warstwa wyłączona.</p>
 <details class="layer-info"><summary>Opis i źródło</summary><small>Pomarańczowe punkty: anomalie cieplne NASA FIRMS / VIIRS. Obserwacje satelitarne z opóźnieniem zwykle do 3 godzin od przelotu; satelita nie obserwuje miejsca stale. To nie potwierdzone interwencje ani informacja, czy pożar nadal trwa. Filtr województwa i wybrany dzień obejmują też tę warstwę; dla dni historycznych okno kończy się o końcu dnia w Polsce. Piksel nominalnie 375 m nie określa rozmiaru pożaru; chmury mogą zasłonić wykrycie, a przemysł powodować anomalie.</small></details>
 </section><section class="effis-controls" aria-label="Prognoza zagrożenia pożarowego EFFIS">
-<label class="check"><input type="checkbox" id="effis-enabled"> <strong>Zagrożenie pożarowe EFFIS</strong></label>
+<label class="check"><input type="checkbox" id="effis-enabled" data-wici-layer="FWI" data-layer-kind="raster prognozy" data-layer-area="Polska" data-layer-fields="EFFIS, prognozowana klasa zagrożenia pożarowego FWI i dzień prognozy."> <strong>Zagrożenie pożarowe EFFIS</strong></label>
 <label>Dzień prognozy<select id="effis-day"><option value="0">Dziś</option><option value="1">Jutro</option><option value="2">Pojutrze</option></select></label>
 <p id="effis-status" role="status" aria-live="polite">Warstwa EFFIS wyłączona.</p>
 <small>FWI: pogodowe warunki sprzyjające powstawaniu i rozwojowi pożarów roślinności. To nie prawdopodobieństwo pożaru ani ostrzeżenie IMGW. Prognoza dla Polski i otoczenia; jej dzień jest niezależny od dnia publikacji. Czas pobrania nie jest czasem wydania modelu — źródło go nie podaje.</small>
@@ -264,27 +275,27 @@
 <small>Źródło: <a href="https://forest-fire.emergency.copernicus.eu/" target="_blank" rel="noopener noreferrer">EFFIS / Copernicus Emergency Management Service</a> · <a href="https://forest-fire.emergency.copernicus.eu/about-effis/technical-background/fire-danger-forecast" target="_blank" rel="noopener noreferrer">Model i indeks FWI</a> · <a href="https://forest-fire.emergency.copernicus.eu/about-effis/data-license" target="_blank" rel="noopener noreferrer">Warunki wykorzystania danych</a></small>
 </section></div></details>
 <details class="layer-group"><summary>Drogi</summary><div class="layer-group-body"><section class="osm-controls" aria-label="Podkład drogowy">
-<label class="check"><input type="checkbox" id="osm-enabled" checked disabled> <strong>Drogi OpenStreetMap</strong></label>
+<label class="check"><input type="checkbox" data-wici-layer="Drogi OpenStreetMap" data-layer-kind="podkład kartograficzny" data-layer-area="Obszar mapy" data-layer-fields="OpenStreetMap, drogi, miejscowości i nazwy na mapie." data-layer-base id="osm-enabled" checked disabled> <strong>Drogi OpenStreetMap</strong></label>
 <p id="osm-status" role="status" aria-live="polite">Podkład OpenStreetMap oczekuje na sprawdzenie trybu aplikacji.</p>
 <details class="layer-info"><summary>Opis i źródło</summary><small>Mapa online z drogami, numerami i miejscowościami w całym widocznym obszarze, niezależna od warstw TomTom i GDDKiA oraz filtrów publikacji. Dostępna w trybie LIVE na widocznej mapie.</small>
 <small>© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a> · <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener noreferrer">Zgłoś błąd mapy</a></small></details>
 </section><section class="traffic-controls" aria-label="Aktualny ruch drogowy">
-<label class="check"><input type="checkbox" id="traffic-enabled"> <strong>Ruch drogowy TomTom</strong></label>
+<label class="check"><input type="checkbox" id="traffic-enabled" data-wici-layer="Ruch" data-layer-kind="kafle mapowe" data-layer-area="Polska" data-layer-fields="TomTom, przepływ ruchu drogowego względem swobodnego ruchu."> <strong>Ruch drogowy TomTom</strong></label>
 <p id="traffic-status" role="status" aria-live="polite">Warstwa TomTom wyłączona.</p>
 <small>Aktualny przepływ ruchu dla Polski, niezależny od dnia publikacji. Odświeżanie co 5 minut, tylko na widocznej mapie. Czas lokalnego pobrania nie jest czasem zdarzenia. Kliknij drogę, aby odczytać jej nazwę i oznaczenie.</small>
 <div id="traffic-legend" hidden><strong>Prędkość względem swobodnego ruchu</strong><span><i class="traffic-green"></i> zielony ≥75%</span><span><i class="traffic-yellow"></i> żółty 35–75%</span><span><i class="traffic-red"></i> czerwony 15–35%</span><span><i class="traffic-darkred"></i> ciemnoczerwony &lt;15%</span><span><i class="traffic-grey"></i> szary: droga zamknięta</span></div>
 <small>Źródło: <a href="https://www.tomtom.com/traffic-index/" target="_blank" rel="noopener noreferrer">TomTom Traffic</a> · © <a href="https://www.tomtom.com/copyright/" target="_blank" rel="noopener noreferrer">TomTom</a></small>
 </section><section class="gddkia-controls" aria-label="Utrudnienia na drogach krajowych">
-<label class="check"><input type="checkbox" id="gddkia-enabled"> <strong>Utrudnienia GDDKiA</strong></label>
+<label class="check"><input type="checkbox" id="gddkia-enabled" data-wici-layer="Utrudnienia" data-layer-kind="zdarzenia drogowe" data-layer-area="Drogi krajowe w Polsce" data-layer-fields="GDDKiA, odcinek drogi, rodzaj utrudnienia i okres obowiązywania."> <strong>Utrudnienia GDDKiA</strong></label>
 <p id="gddkia-status" role="status" aria-live="polite">Warstwa GDDKiA wyłączona.</p>
 <details class="layer-info"><summary>Opis i źródło</summary><small><i class="gddkia-symbol"></i> Fioletowe punkty: utrudnienia w zestawieniu GDDKiA. Punkt wskazuje środek odcinka objętego utrudnieniem, nie dokładne miejsce kolizji. Planowany koniec nie potwierdza usunięcia utrudnienia. Dane są niezależne od ruchu TomTom, dnia publikacji; odświeżanie co 5 minut tylko na widocznej mapie.</small>
 <small>Źródło: <a href="https://www.gov.pl/web/gddkia" target="_blank" rel="noopener noreferrer">GDDKiA</a> · <a href="https://www.archiwum.gddkia.gov.pl/dane/zima_html/utrdane.xml" target="_blank" rel="noopener noreferrer">Zestawienie XML</a></small></details>
 </section></div></details>
 <details class="layer-group"><summary>Komunikacja miejska</summary><div class="layer-group-body"><section class="buses-controls" aria-label="Autobusy komunikacji miejskiej">
-<label class="check"><input type="checkbox" id="buses-enabled"> <strong>Autobusy miejskie</strong></label>
+<label class="check"><input type="checkbox" id="buses-enabled" data-wici-layer="Autobusy" data-layer-kind="pozycje pojazdów" data-layer-area="Miasta dostępne w wyborze miasta" data-layer-fields="Pozycje autobusów, miasto, linia i czas aktualizacji."> <strong>Autobusy miejskie</strong></label>
 <label for="buses-city">Miasto</label><select id="buses-city"><option value="szczecin">Szczecin</option><option value="krakow">Kraków</option><option value="poznan">Poznań</option><option value="warszawa">Warszawa</option></select>
 <label for="buses-line">Linia</label><select id="buses-line"><option value="">Wszystkie linie</option></select>
-<button type="button" id="buses-focus">Pokaż Szczecin</button>
+<button type="button" data-assistant-action id="buses-focus">Pokaż Szczecin</button>
 <p id="buses-status" role="status" aria-live="polite">Warstwa autobusów wyłączona.</p>
 <small>Kliknij numer linii na mapie, aby zobaczyć dane lub wybrać „Podążaj w 3D”. Kamera zewnętrzna i pierwsza osoba korzystają z pozycji do 60 s; brakujący kierunek kamery może być szacowany z ruchu. Szare znaczniki: pozycje starsze niż minutę lub błąd odświeżania. Pozycje starsze niż 2 minuty znikają.</small>
 <details class="layer-info"><summary>Opis i źródło</summary><small>Bieżące pozycje autobusów wybranego miasta, także na trasach podmiejskich. Pobieranie tylko na widocznej mapie. Pierwsze wczytanie Krakowa lub Poznania może potrwać dłużej z powodu pobierania rozkładu. Dostępność szczegółów zależy od źródła; brak opóźnienia nie oznacza punktualności. Dane niezależne od dnia publikacji; bez historii przejazdów. Brak pozycji nie oznacza braku autobusu. Pokrycie i aktualność zależą od źródła.</small>
@@ -292,20 +303,20 @@
 <small>Źródło: <a id="buses-source" href="https://www.zditm.szczecin.pl/pl/zditm/dla-programistow/api-pojazdy" target="_blank" rel="noopener noreferrer">ZDiTM Szczecin</a><span id="buses-license"> · CC0 1.0</span></small></details>
 </section></div></details>
 <details class="layer-group"><summary>Kolej</summary><div class="layer-group-body"><section class="trains-controls" aria-label="Stacje i kursy kolejowe">
-<label class="check"><input type="checkbox" id="trains-enabled"> <strong>Stacje, kursy i opóźnienia</strong></label>
+<label class="check"><input type="checkbox" id="trains-enabled" data-wici-layer="Kolej" data-layer-kind="stacje i rozkład jazdy" data-layer-area="Polska, stacje objęte rozkładem" data-layer-fields="PolishTrainsGTFS, stacje, kursy, opóźnienia i szacowane pozycje."> <strong>Stacje, kursy i opóźnienia</strong></label>
 <label class="check"><input type="checkbox" id="trains-positions-enabled" checked> Szacowane pozycje pociągów</label>
 <small class="train-estimate-legend"><span aria-hidden="true">◆</span> POZYCJE SZACOWANE · nie GPS. Wyznaczane wzdłuż trasy z aktualizowanych godzin postojów. Skład może w rzeczywistości stać lub jechać w innym miejscu.</small>
 <p id="trains-positions-status" role="status" aria-live="polite">Szacowane pozycje oczekują na włączenie warstwy kolejowej.</p>
-<button type="button" id="trains-poland">Pokaż Polskę</button>
+<button type="button" data-assistant-action id="trains-poland">Pokaż Polskę</button>
 <p id="trains-status" role="status" aria-live="polite">Warstwa kolejowa wyłączona.</p>
 <small>Kliknij stację, aby zobaczyć kursy, następnie wybierz pociąg, aby pokazać jego trasę i postoje. Pierwsze wczytanie może potrwać kilkadziesiąt sekund.</small>
 <details class="layer-info"><summary>Opis i źródło</summary><small>Fioletowe punkty oznaczają stacje, pomarańczowa linia — wybraną trasę. Romb ze znakiem pociągu oznacza szacowane położenie kursu, nie pomiar GPS. Szacunki pojawiają się tylko przy świeżych danych i dostępnych aktualizowanych godzinach oraz geometrii. Znikają po wygaśnięciu danych lub błędzie; odwołane kursy i objazdy bez potwierdzonego przebiegu nie otrzymują pozycji. Kursy i aktualizacje są bieżące, niezależne od dnia publikacji. Brak aktualizacji oznacza rozkład planowy, nie potwierdzenie punktualności. Przebieg trasy pochodzi z rozkładu; nie potwierdza aktualnego objazdu. Pokrycie jest niepełne, a źródło może mieć przerwy w aktualizacji.</small>
 <small>Źródło: <a href="https://mkuran.pl/gtfs/" target="_blank" rel="noopener noreferrer">PolishTrainsGTFS · Mikołaj Kuranowski</a> · PKP PLK / Koleje Mazowieckie · dane przetworzone w WICI · <a href="/notices" target="_blank" rel="noopener noreferrer">Warunki wykorzystania</a></small></details>
 </section></div></details>
 <details id="ukraine-group" class="layer-group"><summary>Ukraina</summary><div class="layer-group-body"><section class="ukraine-controls" aria-label="Alerty i doniesienia z Ukrainy NEPTUN">
-<label class="check"><input type="checkbox" id="ukraine-enabled"> <strong>Ukraina — alerty NEPTUN</strong></label>
-<button type="button" id="ukraine-fit">Pokaż Polskę i Ukrainę</button>
-<p id="ukraine-status" role="status" aria-live="polite">Warstwa Ukrainy wyłączona.</p>
+<label class="check"><input type="checkbox" id="ukraine-enabled" data-wici-layer="Ukraina — NEPTUN" data-layer-kind="alerty obszarowe" data-layer-area="Ukraina" data-layer-fields="NEPTUN, informacje o alarmach dla ludności i zasięgu źródła." data-layer-mode="summary"> <strong>Ukraina — alerty NEPTUN</strong></label>
+<button type="button" data-assistant-action id="ukraine-fit">Pokaż Polskę i Ukrainę</button>
+<p id="ukraine-status" data-layer-readout="summary" role="status" aria-live="polite">Warstwa Ukrainy wyłączona.</p>
 <small>NEPTUN jest agregatorem z możliwymi opóźnieniami i niepełnym pokryciem. Kieruj się oficjalnymi sygnałami alarmowymi.</small>
 <div id="ukraine-legend" class="ukraine-legend" hidden><span><i class="ukraine-red"></i> Aktywny alarm</span><span><i class="ukraine-yellow"></i> Ostrzeżenie / częściowy alarm</span><span><i class="ukraine-neutral"></i> Nieaktualny lub nieustalony stan</span><span><i class="ukraine-report-symbol"></i> Doniesienie o zagrożeniu</span><span><i class="ukraine-advisory-symbol"></i> Informacja orientacyjna / nieustalony typ</span></div>
 <small>Alarmy obwodów i rejonów oraz doniesienia o dronach, rakietach i innych zagrożeniach. Dane bieżące, niezależne od dnia publikacji. Odświeżanie co około 15 sekund na widocznej mapie.</small>
@@ -315,11 +326,11 @@
 <small>Dane: <a href="https://neptun.in.ua/" target="_blank" rel="noopener noreferrer">NEPTUN</a> · <a href="https://neptun.in.ua/developers" target="_blank" rel="noopener noreferrer">Opis API</a></small>
 </section></div></details>
 <details id="meteor-night-group" class="layer-group"><summary>Nocne niebo</summary><div class="layer-group-body">
-  <button id="meteor-night-open" type="button">Odtwórz noc meteorów w 3D</button>
+  <button id="meteor-night-open" aria-controls="meteor-night-dialog" data-wici-layer="Noc meteorów" data-layer-kind="archiwalna scena 3D" data-layer-area="Polska" data-layer-fields="Lokalny zapis obserwacji meteorów z nocy 4/5 listopada 2026 r., czas i wysokość." data-layer-mode="action" type="button">Odtwórz noc meteorów w 3D</button>
   <small>Zobacz, kiedy i na jakiej wysokości przeleciały meteory nad Polską. Noc 4/5 listopada 2026 r. jest zapisana lokalnie.</small>
 </div></details>
 <details class="layer-group"><summary>Lotnictwo</summary><div class="layer-group-body"><section class="aircraft-controls" aria-label="Samoloty nad Polską">
-<label class="check"><input type="checkbox" id="aircraft-enabled"> <strong>Samoloty</strong></label>
+<label class="check"><input type="checkbox" id="aircraft-enabled" data-layer-tools="control_flight" data-wici-layer="Samoloty" data-layer-kind="obserwacje lotnicze" data-layer-area="Polska" data-layer-fields="adsb.fi, rozpoznane rejsy linii pasażerskich i krajowe statystyki samolotów w powietrzu." data-layer-mode="specialist" data-assistant-tool="list_flights" data-assistant-tool-label="Wyszukiwanie samolotów — rozpoznane rejsy linii pasażerskich" data-assistant-tool-status="aircraft-status"> <strong>Samoloty</strong></label>
 <p>Pomarańczowe: oznaczone jako wojskowe w adsb.fi. Niebieskie: pozostałe.</p>
 <button id="flight-replay-open" type="button">Otwórz zapisany lot z radarem w 3D</button>
 <form id="aircraft-replay-form" class="aircraft-replay-form">
@@ -334,12 +345,12 @@
 <details class="layer-info"><summary>Opis i źródło</summary><small>Bieżące pozycje w granicach Polski, niezależne od dnia publikacji. Identyfikator lotu to znak wywoławczy; może różnić się od numeru rejsu na bilecie. Wysokość barometryczna, prędkość względem ziemi. Niepełne pokrycie ADS-B/MLAT; brak punktu nie oznacza braku samolotu. Pozycje starsze niż 2 minuty znikają. Warstwa pozycji jest bieżąca. Osobny opcjonalny kolektor zapisuje ograniczoną historię wskaźników jakości.</small>
 <small>Źródło: <a href="https://adsb.fi/" target="_blank" rel="noopener noreferrer">adsb.fi</a> · użytek osobisty, niekomercyjny · <a href="https://github.com/adsbfi/opendata" target="_blank" rel="noopener noreferrer">Warunki API</a></small></details>
 <hr>
-<div class="quality-controls"><label class="check"><input id="quality-enabled" type="checkbox"> <strong>Anomalie jakości pozycji / GNSS</strong></label>
+<div class="quality-controls" data-layer-scope><label class="check"><input data-wici-layer="Jakość pozycji / GNSS" data-layer-kind="statystyki jakości obserwacji" data-layer-area="Polska" data-layer-fields="Jakość pozycji ADS-B, dostępność próby i metoda oceny sygnału GNSS." data-layer-mode="summary" id="quality-enabled" type="checkbox"> <strong>Anomalie jakości pozycji / GNSS</strong></label>
 <label>Historia <select id="quality-hours"><option value="24">24 h</option><option value="48">48 h</option></select></label>
 <label>Okno obserwacji (Europe/Warsaw) <select id="quality-window" aria-label="Okno jakości pozycji"></select></label>
 <button id="quality-latest" type="button">Najnowsze okno</button>
 <small id="quality-follow">Śledzenie najnowszego zakończonego okna</small>
-<p id="quality-status" role="status" aria-live="polite">Warstwa jakości pozycji wyłączona.</p>
+<p id="quality-status" data-layer-readout role="status" aria-live="polite">Warstwa jakości pozycji wyłączona.</p>
 <p id="quality-summary"></p>
 <small>Czerwony: anomalia jakości; zielony: wystarczająca próba bez wykrycia; szary: za mało danych. Błąd źródła i nieaktualność są opisane osobno. Puste obszary: brak obserwacji.</small>
 <details class="layer-info"><summary>Metoda, ograniczenia i źródło</summary>
@@ -351,9 +362,10 @@
 
 </section></div></details>
 <details class="layer-group"><summary>Bałtyk</summary><div class="layer-group-body"><section class="ships-controls" aria-label="Statki na Bałtyku">
-<label class="check"><input type="checkbox" id="ships-enabled"> <strong>Statki AIS</strong></label>
-<button type="button" id="ships-baltic">Pokaż Bałtyk</button>
-<p id="ships-status" role="status" aria-live="polite">Warstwa statków wyłączona.</p>
+<label class="check"><input type="checkbox" id="ships-enabled" data-layer-toggle data-wici-layer="Statki AIS" data-layer-kind="obserwacje morskie" data-layer-area="Bałtyk i cieśniny duńskie" data-layer-fields="Pozycje statków z AISStream. Głosowe włączenie wymaga filtra typów cywilnych według AIS. Pełny widok włącza się ręcznie. Kadr można osobno ustawić na Bałtyk." data-layer-mode="summary"> <strong>Statki AIS</strong></label>
+<label class="check"><input type="checkbox" id="ships-civilian" data-assistant-check-only> Tylko typy cywilne według AIS</label>
+<button type="button" data-assistant-action id="ships-baltic">Pokaż Bałtyk</button>
+<p id="ships-status" data-layer-readout role="status" aria-live="polite">Warstwa statków wyłączona.</p>
 <div class="ship-legend" aria-label="Legenda statków według AIS"><strong>Statki — typ według AIS</strong><span><i class="ship-legend-swatch ship-military" aria-hidden="true"></i>Wojskowe według AIS — kod 35</span><span><i class="ship-legend-swatch ship-civilian" aria-hidden="true"></i>Typy cywilne według AIS</span><span><i class="ship-legend-swatch ship-unclassified" aria-hidden="true"></i>Nieustalone — brak lub niejednoznaczny typ</span><span><i class="ship-legend-swatch ship-civilian ship-old" aria-hidden="true"></i>Paski — pozycja starsza niż 5 minut</span></div>
 <p class="ship-classification-note">Brak kodu 35 nie oznacza, że jednostka jest cywilna. Klasyfikacja opiera się na deklarowanym typie AIS, nie na potwierdzonej przynależności.</p>
 <small>Kliknij statek, aby zobaczyć nazwę, MMSI, prędkość, kurs, cel podróży i wiek pozycji, jeżeli są dostępne. Odświeżanie co 10 sekund na widocznej mapie.</small>
@@ -439,36 +451,36 @@
   <header class="mn-header">
     <div class="mn-heading"><svg width="40" height="40" viewBox="0 0 40 40" fill="none" aria-hidden="true"><circle cx="10" cy="29" r="3" fill="currentColor"/><path d="M14 26 34 6M9 23l9-9m0 12 8-8" stroke="currentColor" stroke-linecap="round" stroke-width="1.6"/></svg>
       <div><h2 id="meteor-night-title">Noc meteorów</h2><span id="meteor-night-subtitle">Trajektorie z obserwacji Global Meteor Network</span></div></div>
-    <button type="button" id="meteor-night-close" autofocus>Wróć do mapy</button>
+    <button type="button" data-assistant-action id="meteor-night-close" autofocus>Wróć do mapy</button>
   </header>
   <div class="mn-layout">
     <section class="mn-player" aria-label="Odtwarzacz meteorów">
       <div class="mn-viewport">
         <div id="meteor-night-scene" aria-label="Rekonstrukcja trajektorii meteorów w 3D"></div>
         <div class="mn-modes" role="group" aria-label="Widok nieba">
-          <button type="button" id="meteor-night-night" aria-pressed="true">Cała noc</button>
-          <button type="button" id="meteor-night-trajectory" aria-pressed="false">Trajektoria</button>
-          <button type="button" id="meteor-night-ground" aria-pressed="false">Z ziemi</button>
+          <button type="button" data-assistant-action id="meteor-night-night" aria-pressed="true">Cała noc</button>
+          <button type="button" data-assistant-action id="meteor-night-trajectory" aria-pressed="false">Trajektoria</button>
+          <button type="button" data-assistant-action id="meteor-night-ground" aria-pressed="false">Z ziemi</button>
         </div>
-        <div id="meteor-night-scene-note" role="status"></div>
+        <div data-layer-readout id="meteor-night-scene-note" role="status"></div>
         <div id="meteor-night-legend" hidden><span>Linie · trasy z całej nocy</span><span>Punkt w ruchu · czas przelotu</span><small>Podświetlenie trasy przez 3 minuty ułatwia odnalezienie zjawiska.</small></div>
       </div>
       <div class="mn-timeline">
-        <div class="mn-clock-row"><strong id="meteor-night-clock">—</strong><span id="meteor-night-interval"></span></div>
+        <div class="mn-clock-row"><strong data-layer-readout id="meteor-night-clock">—</strong><span id="meteor-night-interval"></span></div>
         <div class="mn-ruler"><svg viewBox="0 0 1000 12" preserveAspectRatio="none" aria-hidden="true"><path id="meteor-night-marks"></path></svg>
-          <input type="range" id="meteor-night-time" aria-label="Czas odtworzenia" disabled></div>
-        <div class="mn-transport"><button id="meteor-night-play" type="button" aria-pressed="false" disabled>Odtwórz</button>
-          <label>Tempo <select id="meteor-night-speed" disabled></select></label><span id="meteor-night-play-note"></span></div>
+          <input type="range" data-layer-option id="meteor-night-time" aria-label="Czas odtworzenia" disabled></div>
+        <div class="mn-transport"><button data-assistant-action id="meteor-night-play" type="button" aria-pressed="false" disabled>Odtwórz</button>
+          <label>Tempo <select data-layer-option id="meteor-night-speed" disabled></select></label><span id="meteor-night-play-note"></span></div>
       </div>
     </section>
     <aside class="mn-catalog" aria-label="Katalog meteorów i ustawienia obserwatora">
       <form id="meteor-night-form"><label for="meteor-night-date">Data początku nocy</label><div><input id="meteor-night-date" type="date" required value="2026-11-04" aria-describedby="meteor-night-date-hint">
         <button id="meteor-night-load" type="submit">Wczytaj</button></div>
         <small id="meteor-night-date-hint">Noc obejmuje okres od południa do południa czasu polskiego.</small></form>
-      <p id="meteor-night-status" role="status" aria-live="polite"></p>
-      <button type="button" id="meteor-night-example" hidden>Otwórz zapisaną noc 4/5 listopada</button>
+      <p data-layer-readout id="meteor-night-status" role="status" aria-live="polite"></p>
+      <button type="button" data-assistant-action id="meteor-night-example" hidden>Otwórz zapisaną noc 4/5 listopada</button>
       <button type="button" id="meteor-night-featured" hidden><strong>Meteor nad Nysą</strong><span></span></button>
-      <section class="mn-event"><h3 id="meteor-night-event-title">Wybrany meteor</h3><dl>
+      <section class="mn-event"><h3 data-layer-readout id="meteor-night-event-title">Wybrany meteor</h3><dl>
         <div><dt>Wysokość</dt><dd id="meteor-night-height">—</dd></div><div><dt>Czas lotu</dt><dd id="meteor-night-duration">—</dd></div>
         <div><dt>Prędkość początkowa</dt><dd id="meteor-night-velocity">—</dd></div><div><dt>Jasność absolutna</dt><dd id="meteor-night-magnitude">—</dd></div>
       </dl></section>
@@ -534,5 +546,27 @@
     <details class="fr-note" id="flight-replay-note" hidden><summary>O zapisie</summary><p></p></details>
   </div>
 </dialog>
+<aside id="assistant-panel" aria-labelledby="assistant-title" hidden>
+  <div class="assistant-heading">
+    <h2 id="assistant-title">Asystent głosowy</h2>
+    <button type="button" id="assistant-close" aria-label="Zamknij panel i zakończ rozmowę"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/static/icons.svg#x"></use></svg></button>
+  </div>
+  <p id="assistant-status" role="status"></p>
+  <form id="assistant-key-form" hidden>
+    <label for="assistant-key">Klucz API OpenAI</label>
+    <input id="assistant-key" type="password" maxlength="1024" autocomplete="off" spellcheck="false" required aria-describedby="assistant-key-note">
+    <small id="assistant-key-note">Klucz pozostanie w pamięci lokalnego serwera do zakończenia procesu WICI.</small>
+    <button type="submit">Użyj klucza</button>
+  </form>
+  <div id="assistant-reply" role="log" aria-label="Przebieg rozmowy"></div>
+  <div class="assistant-controls">
+    <button type="button" id="assistant-start" disabled>Rozpocznij rozmowę</button>
+    <button type="button" id="assistant-send" hidden>Wyślij teraz</button>
+    <button type="button" id="assistant-mute" aria-pressed="false" hidden>Wycisz</button>
+    <button type="button" id="assistant-stop" hidden>Zakończ</button>
+    <button type="button" id="assistant-forget" hidden>Usuń klucz z pamięci</button>
+  </div>
+  <small>OpenAI rozpoznaje polecenia i otrzymuje wyniki z WICI. Odpowiedzi pojawiają się w tym panelu. Koszt API zależy od użycia.</small>
+</aside>
 </body>
 </html>

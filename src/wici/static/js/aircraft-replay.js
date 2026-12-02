@@ -75,8 +75,20 @@ window.WiciAircraftReplay = (() => {
     if (!validated) throw Error('Zapis nie odpowiada wybranemu ICAO lub ma nieprawidłowy adres.');
     if (!keepPending) remember(run, false);
     const trigger = focusTarget(run);
+    run.status = 'ready';
     close(false);
-    window.WiciFlightReplay.open(trigger, validated);
+    window.WiciFlightReplay.open(trigger, validated, run.assistantRef);
+  }
+  function launchWhenVisible(run, url) {
+    if (!document.hidden && (!run.canLaunch || run.canLaunch())) {
+      launch(run, url);
+      return;
+    }
+    run.readyUrl = episodePath(url, run.icao);
+    if (!run.readyUrl) throw Error('Nieprawidłowy adres odcinka.');
+    show(run, 'ready', 'Odcinek jest gotowy do odtworzenia.');
+    run.savedUrl = run.readyUrl;
+    $('saved').textContent = 'Otwórz gotowy zapis'; $('saved').hidden = false;
   }
   function schedule(run) {
     stopPolling(run);
@@ -89,12 +101,7 @@ window.WiciAircraftReplay = (() => {
       throw Error('Odpowiedź dotyczy innego znaku wywoławczego.');
     }
     if (status === 'ready') {
-      if (document.hidden) {
-        run.readyUrl = episodePath(result.episode_url, run.icao);
-        if (!run.readyUrl) throw Error('Nieprawidłowy adres odcinka.');
-        show(run,'ready','Odcinek jest gotowy do odtworzenia.'); return;
-      }
-      launch(run, result.episode_url); return;
+      launchWhenVisible(run, result.episode_url); return;
     }
     const hints = {
       preparing:'Przygotowywanie odcinka lotu z radarem…', collecting:'Trwa zbieranie pozycji i klatek radaru.',
@@ -143,10 +150,10 @@ window.WiciAircraftReplay = (() => {
       run.retryAction = 'status'; $('retry').hidden = false;
     } finally {if (run.controller === controller) run.controller = null;}
   }
-  function open(icao, callsign, trigger, resume = false) {
+  function open(icao, callsign, trigger, resume = false, assistantRef = null, canLaunch = null) {
     const item = selection(icao, callsign);
     if (!item || !request || current) return;
-    const run = current = {...item, trigger, timer:null, controller:null};
+    const run = current = {...item, trigger, assistantRef, canLaunch, timer:null, controller:null};
     $('title').textContent = `${name(item)} · ostatni odcinek`;
     const known = resume || readRecent().some(entry => same(entry, item));
     show(run, 'loading', known ? 'Odczytywanie stanu zapisu…' : 'Sprawdzanie dostępnego odcinka lotu…');
@@ -164,16 +171,31 @@ window.WiciAircraftReplay = (() => {
     });
     $('dialog').addEventListener('cancel', event => {event.preventDefault(); close();});
     $('dialog').addEventListener('close', () => {if (!$('dialog').open) close();});
-    $('collect').addEventListener('click', () => {if (current && !($('collect').hidden)) transact(current,'collect');});
-    $('retry').addEventListener('click', () => {if (current && !$('retry').hidden) transact(current, current.retryAction);});
+    $('collect').addEventListener('click', () => {
+      if (current && !$('collect').hidden) {current.canLaunch = null; transact(current, 'collect');}
+    });
+    $('retry').addEventListener('click', () => {
+      if (current && !$('retry').hidden) {current.canLaunch = null; transact(current, current.retryAction);}
+    });
     $('saved').addEventListener('click', () => {if (current?.savedUrl && !$('saved').hidden) launch(current, current.savedUrl, pendingStates.has(current.status));});
     document.addEventListener('visibilitychange', () => {
-      if (current?.readyUrl && !document.hidden) {launch(current, current.readyUrl); return;}
+      if (current?.readyUrl && !document.hidden) {launchWhenVisible(current, current.readyUrl); return;}
       if (!current || !pendingStates.has(current.status)) return;
       if (document.hidden) stopPolling(current);
       else transact(current, 'status');
     });
     window.addEventListener('storage', event => {if (event.key === storageKey) {recent = readRecent(); renderRecent();}});
   }
-  return {init, open};
+  async function assistantCollect(ref, canLaunch) {
+    const run = current;
+    if (!run?.assistantRef || run.assistantRef !== ref ||
+        !['no_history','expired'].includes(run.status) || $('collect').hidden || run.controller) {
+      throw Error('Zbieranie można rozpocząć po sprawdzeniu dostępności odcinka wybranego rejsu.');
+    }
+    run.canLaunch = canLaunch;
+    await transact(run, 'collect');
+    return run.status;
+  }
+  return {init, open, close, assistantCollect,
+    assistantState:() => current?.assistantRef ? {ref:current.assistantRef, status:current.status} : null};
 })();

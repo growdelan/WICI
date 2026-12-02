@@ -1,6 +1,12 @@
 port = 8765
 timeout_seconds = 20
 max_response_bytes = 10000000
+
+# W trybie zwykłym podaj klucz w config.local.toml lub w zmiennej OPENAI_API_KEY.
+# WICI łączy się z usługą OpenAI dopiero po rozpoczęciu rozmowy w przeglądarce.
+[assistant]
+# api_key = ""
+
 [sources.imgw_meteo]
 enabled = true
 interval_seconds = 300

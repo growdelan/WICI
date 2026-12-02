@@ -1,19 +1,24 @@
 'use strict';
 window.WiciLayers = (() => {
-  const names = {'communications-enabled':'Komunikaty i ostrzeżenia','ukraine-enabled':'Ukraina — NEPTUN','s5p-enabled':'Sentinel-5P — atmosfera','s2-enabled':'Sentinel-2 — przed / po','gfm-enabled':'Zalania satelitarne GFM','quality-enabled':'Jakość pozycji / GNSS','ioda-enabled':'Problemy łączności internetowej','gios-enabled':'Jakość powietrza GIOŚ','imagery-enabled':'Zobrazowania po katastrofach','fires-enabled':'FIRMS','effis-enabled':'FWI','traffic-enabled':'Ruch',
-    'buses-enabled':'Autobusy','trains-enabled':'Kolej','ships-enabled':'Statki AIS','aircraft-enabled':'Samoloty','gddkia-enabled':'Utrudnienia','hydro-stations':'Wodowskazy','hydro-warnings':'Ostrzeżenia hydro','weather-wind':'Wiatr','weather-rain':'Opady punktowe','radar-enabled':'Radar','lightning-enabled':'Wyładowania'};
+  const panel = document.getElementById('layer-panel');
+  const selector = 'input[type="checkbox"][data-wici-layer][id]:not([data-layer-base])';
   function update() {
-    const chosen = Object.entries(names).filter(([id]) => { const control = document.getElementById(id); return control?.checked && !control.disabled; }).map(([,name]) => name);
-    document.getElementById('layer-selection').textContent = `· ${chosen.length} aktywnych`;
+    const active = [...panel.querySelectorAll(selector)].filter(control => control.checked && !control.disabled);
+    document.getElementById('layer-selection').textContent = `· ${active.length} aktywnych`;
   }
-  // Only primary data layers count; the base map, animation, masks and module
-  // helper checkboxes never become additional layers. Native groups keep their state.
-  const observer = window.MutationObserver ? new window.MutationObserver(update) : null;
-  for (const id of Object.keys(names)) {
-    const control = document.getElementById(id);
-    control?.addEventListener('change', update);
-    if (control) observer?.observe(control, {attributes: true, attributeFilter: ['disabled', 'checked']});
+  function register() {
+    const names = Object.fromEntries([...panel.querySelectorAll(selector)].map(control => [control.id, control.dataset.wiciLayer]));
+    window.WiciRegion?.initProgress(names);
+    update();
   }
-  window.WiciRegion?.initProgress(names);
-  update(); return {update};
+  panel.addEventListener('change', update);
+  const hasLayer = node => node.nodeType === 1 && (node.matches(selector) || node.querySelector(selector));
+  const observer = new MutationObserver(records => {
+    if (records.some(row => row.type === 'childList' &&
+      ([...row.addedNodes].some(hasLayer) || [...row.removedNodes].some(hasLayer)))) register();
+    else if (records.some(row => row.type === 'attributes' && row.target.matches(selector))) update();
+  });
+  observer.observe(panel, {subtree:true, childList:true, attributes:true, attributeFilter:['checked', 'disabled']});
+  register();
+  return {update};
 })();

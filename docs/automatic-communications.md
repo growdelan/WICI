@@ -2,7 +2,7 @@
 
 Aktualizacja 18.10.2026: bieżące testy korzystają z autorskich próbek syntetycznych. Kopie źródłowe i dane z dawnych raportów usunięto; [opis zestawu](../tests/fixtures/README.md). Wcześniejsze sprawdzenia live były osobnymi próbami, a nie dowodem pochodzenia obecnych fixture.
 
-Aktualne, późniejsze zlecenie użytkownika zastępuje zatwierdzanie komunikatów modelem lub przez operatora. Oryginalny PRD i wcześniejsze dowody pozostają historyczne. Usunięto aktywną integrację modeli: klienta Decisions, workera, loader klucza, płatne skrypty i odpowiadające im testy. Usunięto prywatny plik klucza używany przez WICI. Stara sekcja `[llm]` w konfiguracji jest ignorowana, więc nie reaktywuje wywołań. Historyczne decyzje, rozliczenia i interpretacje w SQLite zachowano; migracja 003 jest nadal potrzebna do zgodnego odczytu istniejących baz. Nie ma wywołań OpenAI ani kosztów modeli.
+Aktualne, późniejsze zlecenie użytkownika zastępuje zatwierdzanie komunikatów modelem lub przez operatora. Oryginalny PRD i wcześniejsze dowody pozostają historyczne. Usunięto aktywną integrację modeli: klienta Decisions, workera, loader klucza, płatne skrypty i odpowiadające im testy. Usunięto prywatny plik klucza używany przez WICI. Stara sekcja `[llm]` w konfiguracji jest ignorowana, więc nie reaktywuje wywołań. Historyczne decyzje, rozliczenia i interpretacje w SQLite zachowano; migracja 003 jest nadal potrzebna do zgodnego odczytu istniejących baz. Automatyczny przegląd komunikatów działa lokalnie. Rozmowa uruchamiana przez użytkownika ma odrębną konfigurację i rozliczenia opisane w [instrukcji asystenta głosowego](../README.md#asystent-głosowy).
 
 ## Droga komunikatu
 

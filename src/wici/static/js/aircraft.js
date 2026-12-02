@@ -4,12 +4,19 @@ window.WiciAircraft = (() => {
   const node = (tag, text) => {const n=document.createElement(tag); if(text!=null)n.textContent=text; return n;};
   const REFRESH_MS = 10000;
   let map, health={}, visible=false, layer, data, timer=null, ageTimer=null, request=null, generation=0;
+  let pendingRead = null, assistantFilter = null;
   const markers = new Map();
   const shown = () => Boolean(map) && visible && !document.hidden && health.mode==='live' && $('enabled').checked;
   const age = item => {const time=Date.parse(item.position_at); return Number.isFinite(time)?Math.max(0,(Date.now()-time)/1000):Infinity;};
   const number = (value, unit) => Number.isFinite(value)?`${Math.round(value).toLocaleString('pl-PL')} ${unit}`:'Brak danych';
   function status(message, warning=false){if($('status').textContent!==message)$('status').textContent=message; $('status').classList.toggle('notice',warning);}
   const canFollow = item => !data?.stale && age(item)<=30 && Number.isFinite(item.altitude_m);
+  function showCount() {
+    if (!data) return;
+    const label = assistantFilter ? 'Rejsy w obszarze asystenta' : 'Samoloty';
+    status(`${label}: ${markers.size} · odświeżanie co 10 s${data.stale?' · dane nieaktualne':''}${data.message?` · ${data.message}`:''}`,
+      data.stale || data.status === 'error');
+  }
   function popup(marker){
     const item=marker.aircraft;
     if(!marker.popupView){
@@ -65,6 +72,7 @@ window.WiciAircraft = (() => {
     if(!layer){layer=L.layerGroup(); layer.addTo(map);}
     const live=new Set();
     for(const item of data?.items||[]){
+      if(assistantFilter && !assistantFilter(item))continue;
       if(window.WiciRegion&&!window.WiciRegion.contains(item.latitude,item.longitude))continue;
       if(!Number.isFinite(item.latitude)||!Number.isFinite(item.longitude)||age(item)>120)continue;
       live.add(item.hex);
@@ -92,7 +100,7 @@ window.WiciAircraft = (() => {
       if(marker.isPopupOpen())popup(marker);
     }
     for(const [hex,marker] of markers)if(!live.has(hex)){layer.removeLayer(marker);markers.delete(hex);}
-    if(data)status(`Samoloty: ${markers.size} · odświeżanie co 10 s${data.stale?' · dane nieaktualne':''}${data.message?` · ${data.message}`:''}`,data.stale||data.status==='error');
+    showCount();
   }
   function tick(){
     if(!shown())return;
@@ -101,9 +109,12 @@ window.WiciAircraft = (() => {
       if(age(marker.aircraft)>120){layer.removeLayer(marker);markers.delete(hex);}
       else if(marker.isPopupOpen())popup(marker);
     }
-    if(data)status(`Samoloty: ${markers.size} · odświeżanie co 10 s${data.stale?' · dane nieaktualne':''}${data.message?` · ${data.message}`:''}`,data.stale||data.status==='error');
+    showCount();
   }
-  async function load(){
+  function load(){
+    pendingRead = read();
+  }
+  async function read(){
     if(!shown()||request)return;
     const run=generation, controller=new AbortController(); request=controller;
     // Allow the backend's 10-second deadline to return its diagnostic response.
@@ -136,7 +147,7 @@ window.WiciAircraft = (() => {
     $('enabled').disabled=health.mode!=='live';
     window.WiciAircraft3D?.sync({visible,enabled:$('enabled').checked,mode:health.mode,hidden:document.hidden});
     if(!shown()){
-      generation++; request?.abort(); request=null;
+      generation++; request?.abort(); request=null; pendingRead=null;
       clearTimeout(timer); timer=null; clearInterval(ageTimer); ageTimer=null;
       if(layer)map.removeLayer(layer);layer=null;markers.clear();
       status(health.mode==='demo'?'Samoloty wyłączone w demonstracji.':$('enabled').checked?'Samoloty wstrzymane poza widoczną mapą.':'Warstwa samolotów wyłączona.');
@@ -151,8 +162,38 @@ window.WiciAircraft = (() => {
     window.WiciAircraft3D?.init({map});
     map.createPane('aircraftPositions').style.zIndex='620';
     map.attributionControl.addAttribution('<a href="https://adsb.fi/" target="_blank" rel="noopener noreferrer">adsb.fi</a> · użytek osobisty, niekomercyjny');
-    $('enabled').addEventListener('change',()=>sync());
+    $('enabled').addEventListener('change',()=>{
+      if(!$('enabled').checked)assistantFilter=null;
+      sync();
+    });
   }
-  document.addEventListener?.('wici:regionchange',()=>{if(map)render();});
-  return {init,sync,icon};
+  document.addEventListener?.('wici:regionchange',()=>{
+    assistantFilter = null;
+    if(map)render();
+  });
+  function filterForAssistant(filter) {
+    assistantFilter = filter;
+    render();
+  }
+  async function snapshotForAssistant({enable = false} = {}) {
+    if (health.mode === 'demo') throw Error('Bieżące pozycje samolotów są wyłączone w demonstracji.');
+    if (!map || !visible || document.hidden) throw Error('Otwórz widok Sytuacja z mapą.');
+    if (enable && !$('enabled').checked) {
+      $('enabled').checked = true;
+      $('enabled').dispatchEvent(new Event('change', {bubbles:true}));
+    }
+    if (!shown()) throw Error('Warstwa samolotów jest wyłączona.');
+    const run = generation;
+    await pendingRead;
+    if (generation !== run || !shown()) throw Error('Widok samolotów zmienił się podczas odczytu.');
+    if (!data || data.status !== 'ready' || data.stale) throw Error(data?.message || 'Brak świeżego odczytu samolotów.');
+    return data;
+  }
+  function openItemForAssistant() {
+    if (!shown() || data?.status !== 'ready' || data.stale) return null;
+    for (const marker of markers.values()) if (marker.isPopupOpen()) return marker.aircraft;
+    return null;
+  }
+  return {init,sync,icon,filterForAssistant,snapshotForAssistant,openItemForAssistant,
+    mapForAssistant:() => map, markerForAssistant:hex => markers.get(hex)};
 })();

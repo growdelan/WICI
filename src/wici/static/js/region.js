@@ -108,13 +108,22 @@ window.WiciRegion = (() => {
   function initProgress(names){
     const container=document.getElementById('layer-progress');if(!container)return;
     const overrides={'gios-enabled':['gios-status','gios-index-status'],'hydro-stations':['hydro-stations-status'],'hydro-warnings':['hydro-warnings-status'],'weather-wind':['weather-status'],'weather-rain':['weather-status'],'quality-enabled':['quality-status'],'ioda-enabled':['ioda-map-read'],'trains-enabled':['trains-status','trains-positions-status']};
-    const observer=window.MutationObserver?new window.MutationObserver(updateProgress):null;
+    for(const [id,row] of rows){
+      if(!Object.hasOwn(names,id) || row.control!==document.getElementById(id)){
+        row.observer?.disconnect();row.control?.removeEventListener('change',row.changed);
+        row.el.remove();rows.delete(id);explicit.delete(id);
+      }
+    }
     for(const [id,name] of Object.entries(names)){
+      if(rows.has(id))continue;
+      const observer=window.MutationObserver?new window.MutationObserver(updateProgress):null;
       const el=document.createElement('div'),title=document.createElement('strong'),text=document.createElement('span'),meter=document.createElement('progress');
       el.dataset.layer=id;title.textContent=name;meter.setAttribute('aria-label',name);el.append(title,text,meter);container.append(el);
       const statuses=(overrides[id]||[id.replace(/-(enabled|stations|warnings|wind|rain)$/,'')+'-status']).map(id=>document.getElementById(id));
       for(const status of statuses)if(status)observer?.observe(status,{childList:true,characterData:true,subtree:true});
-      rows.set(id,{el,text,meter,statuses});document.getElementById(id)?.addEventListener('change',()=>{explicit.delete(id);updateProgress();});
+      const control=document.getElementById(id),changed=()=>{explicit.delete(id);updateProgress();};
+      control?.addEventListener('change',changed);
+      rows.set(id,{el,text,meter,statuses,observer,control,changed});
     }
     document.addEventListener('visibilitychange',updateProgress);updateProgress();
   }

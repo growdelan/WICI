@@ -11,7 +11,16 @@ function harness() {
     return controls.get(id);
   }};
   const window = {MutationObserver: class {constructor(callback) { this.callback = callback; observers.push(this); } observe(control, options) { this.targets ??= []; this.targets.push({control, options}); }}};
-  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../src/wici/static/js/layers.js'), 'utf8'), {window, document});
+  const html = fs.readFileSync(path.join(__dirname, '../src/wici/static/index.html'), 'utf8');
+  const panel = document.getElementById('layer-panel'), declared = [];
+  for (const [tag] of html.matchAll(/<input\b[^>]+>/g)) {
+    if (!tag.includes('data-wici-layer=') || tag.includes('data-layer-base')) continue;
+    const id = tag.match(/ id="([^"]+)"/)[1], control = document.getElementById(id);
+    Object.assign(control, {id, dataset:{wiciLayer:tag.match(/data-wici-layer="([^"]+)"/)[1]}, matches:() => true});
+    declared.push(control);
+  }
+  panel.querySelectorAll = () => declared;
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../src/wici/static/js/layers.js'), 'utf8'), {window, document, MutationObserver:window.MutationObserver});
   return {window, document, controls, observers, get count() { return document.getElementById('layer-selection').textContent; }};
 }
 
@@ -26,10 +35,10 @@ test('compact count includes primary checked available layers while excluding ba
   assert.equal(h.document.getElementById('osm-enabled').events.change, undefined);
   assert.equal(disabled.checked, true, 'counting must not modify selections');
   h.document.getElementById('radar-enabled').checked = false;
-  h.document.getElementById('radar-enabled').events.change();
+  h.document.getElementById('layer-panel').events.change();
   assert.equal(h.count, '· 3 aktywnych');
   h.document.getElementById('communications-enabled').checked = false;
-  h.document.getElementById('communications-enabled').events.change();
+  h.document.getElementById('layer-panel').events.change();
   assert.equal(h.count, '· 2 aktywnych');
 });
 
@@ -39,11 +48,11 @@ test('availability changes update count without synthetic checkbox events or cha
   h.window.WiciLayers.update();
   assert.equal(h.count, '· 1 aktywnych');
   control.disabled = true;
-  h.observers[0].callback();
+  h.observers[0].callback([{type:'attributes', target:control}]);
   assert.equal(h.count, '· 0 aktywnych');
   control.disabled = false;
-  h.observers[0].callback();
+  h.observers[0].callback([{type:'attributes', target:control}]);
   assert.equal(h.count, '· 1 aktywnych');
   assert.equal(control.checked, true);
-  assert.ok(h.observers[0].targets.some(target => target.control === control && target.options.attributeFilter.includes('disabled')));
+  assert.ok(h.observers[0].targets.some(target => target.control === h.document.getElementById('layer-panel') && target.options.attributeFilter.includes('disabled')));
 });

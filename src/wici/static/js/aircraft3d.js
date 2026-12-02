@@ -130,6 +130,10 @@ window.WiciVehicle3D = (() => {
       return;
     }
     const item = data?.items?.find(item => item[profile.key] === selected[profile.key]);
+    if (item && scope.acceptFlight && !scope.acceptFlight(item)) {
+      close({restoreFocus:false});
+      return;
+    }
     if (!item) {
       frozen = activeKind === 'buses' ? 'Brak autobusu w ostatnim odczycie. Ruch wstrzymany.'
         : 'Brak samolotu w ostatnim odczycie. Mógł opuścić Polskę lub zasięg źródła. Ruch wstrzymany.';
@@ -385,7 +389,24 @@ window.WiciVehicle3D = (() => {
       open: (item, data, focus, popup, context) => open(kind, item, data, focus, popup, context),
       update: (data, context) => { if (activeKind === kind) update(data, context); },
       sync: options => { if (activeKind === kind) sync(options); },
-      close: options => { if (activeKind === kind) close(options); }
+      close: options => { if (activeKind === kind) close(options); },
+      assistantSelection: () => activeKind === kind && scope.acceptFlight ? selected?.hex : null,
+      assistantCamera(action) {
+        if (activeKind !== kind || !scope.acceptFlight || !viewer || renderFailed || frozen || !fresh(selected)) {
+          throw Error('Brak aktywnego widoku 3D z aktualnym raportem wybranego rejsu.');
+        }
+        if (action === 'camera_first_person' || action === 'camera_external') {
+          if (action === 'camera_first_person' && $('pov').disabled) throw Error('Brakuje kursu wyświetlanej pozycji.');
+          setMode(action === 'camera_first_person' ? 'pov' : 'follow');
+        } else {
+          setMode('follow');
+          const slider = $('distance'), current = Number(slider.value), {min,max,step} = profile.distance;
+          const factor = action === 'zoom_in' ? 0.6 : 1.6;
+          slider.value = String(Math.min(max, Math.max(min, Math.round(current * factor / step) * step)));
+          $('distance-value').textContent = `${slider.value} m`;
+        }
+        return {camera:mode, distance_m:mode === 'follow' ? Number($('distance').value) : null};
+      }
     };
   }
   return {aircraft:adapter('aircraft'),buses:adapter('buses')};

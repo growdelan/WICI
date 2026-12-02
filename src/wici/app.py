@@ -12,7 +12,8 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from wici.aircraft import AircraftService
+from wici.aircraft import AircraftService, province_counts
+from wici.assistant import BODY_LIMITS, create_assistant_router
 from wici.buses import CityBusService
 from wici.config import ROOT, Config
 from wici.demo import DEMO_NOW, seed
@@ -28,7 +29,10 @@ from wici.imagery import ImageryService, ImageryUnavailable
 from wici.lightning import LightningService, LightningUnavailable
 from wici.meteors import FEATURED_NIGHT, MeteorService, MeteorUnavailable
 from wici.moving_ingestion import MovingIngestion
+from wici.places import PlaceLookup
+from wici.places import router as places_router
 from wici.position_quality import PositionQuality
+from wici.province_comparisons import router as comparisons_router
 from wici.radar import RadarService, RadarUnavailable
 from wici.replay_requests import ReplayRequests
 from wici.repository import Repository
@@ -78,6 +82,8 @@ def create_app(demo=False, root=ROOT, config=None, client=None):
             app.state.station_history = station_history
             network = client or httpx.AsyncClient(timeout=config.timeout_seconds,follow_redirects=False,
                 headers={'User-Agent':'WICI-local/0.1 (private local pilot)'})
+            app.state.assistant_client = network
+            app.state.place_lookup = PlaceLookup(network, demo, config.timeout_seconds)
             scheduler = Scheduler(repo,config,network,demo)
             app.state.repo, app.state.scheduler = repo,scheduler
             app.state.effis = EffisService(network, repo.clock, config.timeout_seconds, demo)
@@ -155,6 +161,8 @@ def create_app(demo=False, root=ROOT, config=None, client=None):
             workspace_monitor.start()
             yield
         finally:
+            if hasattr(app.state, 'place_lookup'):
+                await app.state.place_lookup.close()
             if replay_requests:
                 await replay_requests.close()
             if workspace_monitor:
@@ -195,6 +203,9 @@ def create_app(demo=False, root=ROOT, config=None, client=None):
     app = FastAPI(title='WICI',lifespan=lifespan,docs_url=None,redoc_url=None,openapi_url=None)
     app.include_router(create_workspace_router())
     app.include_router(create_replay_router(root, demo))
+    app.include_router(create_assistant_router(config, demo))
+    app.include_router(places_router)
+    app.include_router(comparisons_router)
 
     @app.middleware('http')
     async def security(request,call_next):
@@ -204,9 +215,10 @@ def create_app(demo=False, root=ROOT, config=None, client=None):
             if request.headers.get('origin')!=origin or not secrets.compare_digest(request.headers.get('x-csrf-token',''),token):
                 return JSONResponse({'detail':'Nieprawidłowe pochodzenie lub token CSRF'},status_code=403)
             chunks, size = [], 0
+            limit = BODY_LIMITS.get(request.url.path, 65536)
             async for chunk in request.stream():
                 size += len(chunk)
-                if size > 65536:
+                if size > limit:
                     return JSONResponse({'detail':'Żądanie zbyt duże'},status_code=413)
                 chunks.append(chunk)
             request._body = b''.join(chunks)
@@ -483,6 +495,12 @@ def create_app(demo=False, root=ROOT, config=None, client=None):
         app.state.moving_ingestion.enqueue('aircraft', snapshot)
         await app.state.moving_ingestion.flush(timeout=0.1)
         return JSONResponse(snapshot)
+    @app.get('/api/aircraft/provinces')
+    async def aircraft_provinces(request: Request):
+        if request.headers.get('sec-fetch-site', 'same-origin') != 'same-origin':
+            return JSONResponse({'detail': 'Niedozwolone pochodzenie'}, status_code=403)
+        snapshot = await app.state.aircraft.fetch()
+        return await asyncio.to_thread(province_counts, snapshot)
     @app.get('/api/ukraine')
     async def ukraine(request:Request):
         if (request.headers.get('sec-fetch-site', 'same-origin') != 'same-origin'
