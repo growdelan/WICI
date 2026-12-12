@@ -77,3 +77,15 @@ test('native fetch progress waits for JSON and releases network, HTTP and JSON f
  pending=h.ui.fetch('/api/gios');h.requests[2].resolve({ok:false,json:async()=>({})});await pending;assert.equal(row(h,'gios-enabled').dataset.state,'Błąd odczytu');
  pending=h.ui.fetch('/api/gios');h.requests[3].resolve({ok:true,json:async()=>{throw Error('json');}});await assert.rejects((await pending).json());assert.equal(row(h,'gios-enabled').dataset.state,'Błąd odczytu');
 });
+test('a configured layer distinguishes disabled, partial, aborted and recovered reads',()=>{
+ const h=progressHarness();
+ const phase=()=>row(h,'gios-enabled').dataset.state;
+ h.ui.begin('/gios')('ready',{enabled:false});
+ assert.equal(phase(),'Niedostępna');
+ h.ui.begin('/gios')('ready',{stale:true});
+ assert.equal(phase(),'Dane częściowe');
+ h.ui.begin('/gios')('cancelled');
+ assert.equal(phase(),'Dane częściowe');
+ h.ui.begin('/gios')('ready',{enabled:true});
+ assert.equal(phase(),'Odczyt zakończony');
+});

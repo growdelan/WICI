@@ -16,6 +16,8 @@ window.WiciVehicle3D = (() => {
   let activeKind = null, profile = profiles.aircraft, scope = {};
   let map, initialized = false, viewer, entity, ground, track, follower, selected;
   let session = 0, frame = null, lastFrame = 0, lastHud = 0, mode = 'follow';
+  const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  let cameraDistance, cameraOrbit;
   let snapshot, returnFocus, display, frozen = '', paused = false, orbit = 0, imagery;
   let renderFailed = false, removeRenderError = null, renderedCourse = null;
   let atlasPopupState = null, environment = null;
@@ -183,7 +185,7 @@ window.WiciVehicle3D = (() => {
     else status(sample.state === 'predicted' ? 'Krótka predykcja ruchu · maksymalnie 5 s poza ostatni raport.'
       : 'Płynne śledzenie · obraz opóźniony o 12 s względem czasu raportów.', sample.state);
   }
-  function place(sample) {
+  function place(sample, elapsed) {
     const C = window.Cesium;
     // Coarse ellipsoid meshes can report a negative chord height while
     // detailed terrain is still loading. Keep the camera above that mesh.
@@ -199,7 +201,15 @@ window.WiciVehicle3D = (() => {
     ground.ellipse.height = surface + .1;
     const transform = C.Transforms.eastNorthUpToFixedFrame(position, C.Ellipsoid.WGS84, scratch.transform);
     if (mode === 'follow') {
-      const distance = Number($('distance').value), angle = heading + orbit;
+      // Smooth the controls independently of the vehicle's observed position.
+      const ease = reducedMotion?.matches ? 1 : 1 - Math.exp(-elapsed / 85);
+      const target = Number($('distance').value);
+      cameraDistance += (target - cameraDistance) * ease;
+      const delta = Math.atan2(Math.sin(orbit-cameraOrbit),Math.cos(orbit-cameraOrbit));
+      cameraOrbit += delta * ease;
+      if (Math.abs(delta) < .00001) cameraOrbit = orbit;
+      if (Math.abs(target-cameraDistance) < .01) cameraDistance = target;
+      const distance = cameraDistance, angle = heading + cameraOrbit;
       const offset = new C.Cartesian3(-Math.sin(angle) * distance * profile.followBack, -Math.cos(angle) * distance * profile.followBack, distance * profile.followUp);
       viewer.camera.lookAtTransform(transform, offset);
     } else {
@@ -215,6 +225,7 @@ window.WiciVehicle3D = (() => {
     if (!viewer || renderFailed || paused || !selected) return;
     try {
       if (time - lastFrame >= FRAME_MS) {
+        const elapsed = time - lastFrame;
         lastFrame = time;
         const now = Date.now(), sampled = track.sample(now);
         if (sampled) {
@@ -222,7 +233,7 @@ window.WiciVehicle3D = (() => {
           // API failures/missing contacts hold the last displayed position immediately.
           display = follower.step(sampled, time, {freeze:Boolean(frozen) || sampled.state === 'stale'});
           updatePovAvailability(sampled, display);
-          place(display);
+          place(display,elapsed);
           if (now - lastHud >= 1000) { environment?.update(display.longitude,display.latitude,activeKind === 'buses' ? 0 : Math.max(0,display.altitude_m)); hud({...display, track:renderedCourse, state: sampled.state}, now); lastHud = now; }
         }
         viewer.resize(); viewer.render();
@@ -298,6 +309,7 @@ window.WiciVehicle3D = (() => {
     track = kind === 'buses' ? window.WiciBusMotion.createTrack() : window.WiciAircraftMotion.createTrack();
     track.push(item);
     follower = window.WiciAircraftCameraMotion.createFollower();
+    cameraDistance = profile.distance.value; cameraOrbit = 0;
     display = null; frozen = ''; paused = false; orbit = 0; lastFrame = lastHud = 0;
     renderFailed = false; renderedCourse = null;
     $('title').textContent = `${label(item)} · śledzenie 3D`;
@@ -340,9 +352,9 @@ window.WiciVehicle3D = (() => {
       // failure that makes update(snapshot) keep the last accepted selection.
       const entityName = label(selected);
       entity = viewer.entities.add({name:entityName,position:C.Cartesian3.fromDegrees(item.longitude,item.latitude,kind === 'buses' ? 0 : item.altitude_m),
-        model:{uri:`/static/models/${profile.model}.gltf`,minimumPixelSize:kind === 'buses' ? 36 : 42,maximumScale:kind === 'buses' ? 1 : 30},
-        point:{pixelSize:6,color:C.Color.fromCssColorString('#ffd377'),outlineColor:C.Color.BLACK,outlineWidth:1},
-        label:{text:entityName,font:'14px sans-serif',pixelOffset:new C.Cartesian2(0,-35),
+        model:{uri:`/static/models/${profile.model}.gltf`,minimumPixelSize:kind === 'buses' ? 36 : 108,maximumScale:kind === 'buses' ? 1 : 30},
+        point:{show:kind === 'buses',pixelSize:6,color:C.Color.fromCssColorString('#ffd377'),outlineColor:C.Color.BLACK,outlineWidth:1},
+        label:{text:entityName,font:'14px sans-serif',pixelOffset:new C.Cartesian2(0,kind === 'buses' ? -35 : -63),
           fillColor:C.Color.WHITE,outlineColor:C.Color.BLACK,outlineWidth:3,style:C.LabelStyle.FILL_AND_OUTLINE}});
       ground = viewer.entities.add({position:C.Cartesian3.fromDegrees(item.longitude,item.latitude),
         ellipse:{semiMajorAxis:profile.groundRadius,semiMinorAxis:profile.groundRadius,

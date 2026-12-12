@@ -31,28 +31,28 @@ test('compact count includes primary checked available layers while excluding ba
   const disabled = h.document.getElementById('aircraft-enabled'); disabled.checked = true; disabled.disabled = true;
   for (const id of ['osm-enabled', 'weather-animation', 's2-quality', 's5p-quality', 'ioda-communications', 'trains-positions-enabled']) h.document.getElementById(id).checked = true;
   h.window.WiciLayers.update();
-  assert.equal(h.count, '· 4 aktywnych');
+  assert.equal(h.count, '· 4 aktywne');
   assert.equal(h.document.getElementById('osm-enabled').events.change, undefined);
   assert.equal(disabled.checked, true, 'counting must not modify selections');
   h.document.getElementById('radar-enabled').checked = false;
   h.document.getElementById('layer-panel').events.change();
-  assert.equal(h.count, '· 3 aktywnych');
+  assert.equal(h.count, '· 3 aktywne');
   h.document.getElementById('communications-enabled').checked = false;
   h.document.getElementById('layer-panel').events.change();
-  assert.equal(h.count, '· 2 aktywnych');
+  assert.equal(h.count, '· 2 aktywne');
 });
 
 test('availability changes update count without synthetic checkbox events or changing group state', () => {
   const h = harness(), control = h.document.getElementById('trains-enabled');
   control.checked = true;
   h.window.WiciLayers.update();
-  assert.equal(h.count, '· 1 aktywnych');
+  assert.equal(h.count, '· 1 aktywna');
   control.disabled = true;
   h.observers[0].callback([{type:'attributes', target:control}]);
   assert.equal(h.count, '· 0 aktywnych');
   control.disabled = false;
   h.observers[0].callback([{type:'attributes', target:control}]);
-  assert.equal(h.count, '· 1 aktywnych');
+  assert.equal(h.count, '· 1 aktywna');
   assert.equal(control.checked, true);
   assert.ok(h.observers[0].targets.some(target => target.control === h.document.getElementById('layer-panel') && target.options.attributeFilter.includes('disabled')));
 });

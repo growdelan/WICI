@@ -54,7 +54,23 @@ window.WiciWorkspaceTable = function (host, {select, sort, next, first, compare,
   const measurementHeading = U.el('th', 'Wartość / stan'); measurementHeading.scope = 'col'; header.append(measurementHeading); thead.append(header);
   const body = U.el('tbody'); table.append(caption, thead, body); scroll.append(table);
   const pagination = U.el('div', null, 'analysis-pagination'), firstButton = U.button('Pierwsza strona', first), nextButton = U.button('Następna strona →', next);
-  nextButton.id = 'analysis-next-page'; pagination.append(firstButton, nextButton); host.append(heading, scroll, pagination);
+  function savePage() {
+    const {query,displayTimezone,cursorAt,asOf} = lastState;
+    const range = query.time.filter_range;
+    const lines = [...rows.values()].map(({item,time,reading,status})=>[
+      item.label,U.typeNames[item.type] || item.type,item.ref,U.sourceNames[item.source_id] || item.source_id,
+      time.textContent,displayTimezone,status.textContent,reading.firstElementChild?.textContent,
+      [...reading.querySelectorAll('small')].map(note=>note.textContent).join(' · '),
+      range ? 'Historia':'Bieżące',range?.from,range?.to,cursorAt,asOf,
+      host.dataset.tableScope==='graph' ? 'Węzły grafu' : 'Strona katalogu',window.WiciAssistantMapHost?.mode()
+    ]);
+    window.WiciExport.download(lines);
+  }
+  const download = U.button('CSV',savePage);
+  download.id = 'analysis-export-page';
+  download.title = 'Pobierz bieżącą stronę wyników jako CSV';
+  download.setAttribute('aria-label',download.title);
+  nextButton.id = 'analysis-next-page'; pagination.append(firstButton,download,nextButton); host.append(heading, scroll, pagination);
   let previousItems = null, previousSort = '', previousColumns = null, rows = new Map();
   function updateColumns(state) {
     if (previousColumns === state.columns) return;
@@ -158,6 +174,7 @@ window.WiciWorkspaceTable = function (host, {select, sort, next, first, compare,
     }
     updateColumns(state);
     const total = data?._graphScope ? items.length : data?.total || 0;
+    download.disabled = !rows.size || state.loading || Boolean(state.error);
     count.textContent = `· ${total}`; count.title = `${total} obiektów · ${items.length} na stronie${state.loading ? ' · odświeżanie…' : ''}`;
     count.setAttribute('aria-label', count.title); host.setAttribute('aria-busy', String(Boolean(state.loading)));
     nextButton.disabled = !data?.next_cursor || state.loading; firstButton.disabled = !data?._pageCursor || state.loading;

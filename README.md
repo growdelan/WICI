@@ -2,6 +2,8 @@
 
 WICI to lokalna aplikacja do przeglądania oficjalnych komunikatów dotyczących Polski i dodatkowych danych na wspólnej mapie. Łączy publikacje IMGW, Regionalnego Systemu Ostrzegania (RSO), Rządowego Centrum Bezpieczeństwa (RCB) i Straży Granicznej z warstwami pogody, ruchu drogowego, pożarów, autobusów miejskich, samolotów, kolei i statków na Bałtyku.
 
+**Na początek w v0.42.0** wybierz lupę w nagłówku albo naciśnij **⌘ K** na Macu lub **Ctrl K** w pozostałych systemach. Wpisz nazwę miejscowości, warstwy, narzędzia lub tytuł komunikatu. Podpowiedzi miejsc pochodzą z lokalnego rejestru PRNG. [Opis zmian i weryfikacji](docs/cel-wici.md)
+
 Zakładka **Analiza** łączy katalog komunikatów, wodowskazów IMGW, stacji GIOŚ i obszarów PRG ze zsynchronizowaną mapą, tabelą, osią czasu i kartami obiektów. Obsługuje lokalną historię stacji oraz zapisane stanowiska. [Instrukcja stanowiska analitycznego](docs/analysis-workspace.md).
 
 **Teczki analiz** gromadzą przypięte obiekty, notatki i zapisane kopie kart, historii oraz porównań. Materiał zachowuje źródło i kontekst czasu, pozostając dostępny po wygaśnięciu historii źródłowej. [Obsługa teczek](docs/analysis-dossiers.md).
@@ -61,7 +63,7 @@ Aby obejrzeć aplikację na danych demonstracyjnych, uruchom zamiast powyższej 
 uv run --locked python -m wici --demo
 ```
 
-Demo używa danych syntetycznych dla bieżącej sytuacji i zawiera jeden oznaczony, rzeczywisty zapis nocy meteorów. Po zainstalowaniu zależności działa offline, zapisuje dane osobno i korzysta z tego samego adresu. Przed zmianą trybu zatrzymaj poprzednią instancję.
+Demo używa danych syntetycznych dla bieżącej sytuacji. Z mapy otworzysz fikcyjny lot 3D i oznaczony rzeczywisty zapis nocy meteorów. Po zainstalowaniu zależności działa offline, zapisuje dane osobno i korzysta z tego samego adresu. Przed zmianą trybu zatrzymaj poprzednią instancję.
 
 Sentinel-2: „Warstwy mapy → Sentinel-2 — przed / po” pozwala wskazać punkt w Polsce, wyszukać obserwacje L2A i porównać dwa wybrane terminy suwakiem RGB 10 m. Osobne zakresy dat dla „przed” i „po” umożliwiają porównanie różnych lat, np. 2020 i 2026; każdy zakres obejmuje do 366 dni. Obszar 2/4/6 km, maski jakości i NoData. Domyślnie pokazuje pełny zasięg katalogowy; częściowe obserwacje można odsłonić filtrem, a rzeczywiste braki obrazu są podane procentowo przy suwaku. Wymaga bezpłatnego klienta OAuth CDSE w lokalnej sekcji `[sources.sentinel2]`; demo zawiera jawnie syntetyczne obrazy i działa offline. [Konfiguracja i ograniczenia](docs/sentinel2.md), [raport implementacji](docs/sentinel2-implementation.md).
 
@@ -104,9 +106,9 @@ Hydrologię włączysz w grupie **„Pogoda”**: „Wodowskazy” i „Ostrzeż
 
 Warstwę **„Jakość powietrza GIOŚ”** włączysz w grupie „Pogoda”. Wybierz stację, zanieczyszczenie i stanowisko, aby zobaczyć stężenie, jego wiek, oficjalny indeks i tabelę godzinową. Punkty są kolorowane według oficjalnego indeksu ogólnego, z legendą; brak lub nieaktualny indeks jest szary. Indeksy pobierane są tylko dla widocznych stacji i cache’owane przez 30 min. Bez klucza API; domyślnie wyłączona na mapie, demo offline. Źródło danych: GIOŚ - EKOINFONET. Państwowy Monitoring Środowiska. Wyniki niezweryfikowane, mogą ulec zmianie. [Dokumentacja integracji i testów](docs/gios.md).
 
-Warstwy włączasz w panelu **„Warstwy mapy”** nad mapą. Większość dodatkowych danych jest pobierana dopiero po włączeniu odpowiedniej warstwy na widocznej mapie. IODA zbiera dane w tle niezależnie od widoczności warstwy; FIRMS po skonfigurowaniu integracji.
+Warstwy włączasz w panelu **„Warstwy”** nad mapą. Większość dodatkowych danych jest pobierana dopiero po włączeniu odpowiedniej warstwy na widocznej mapie. IODA zbiera dane w tle niezależnie od widoczności warstwy; FIRMS po skonfigurowaniu integracji.
 
-Checkbox **„Komunikaty i ostrzeżenia”** w tym panelu włącza i wyłącza podstawową nakładkę: karteczki komunikatów, kolorowane obszary i ich legendę. Lista publikacji pozostaje dostępna. W trybie IODA wspólny widok wymaga także zaznaczenia „Pokaż też komunikaty i ostrzeżenia na mapie”.
+Przełącznik **„Komunikaty i ostrzeżenia”** steruje licznikami publikacji, kolorowaniem obszarów i legendą. Lista publikacji pozostaje dostępna. W trybie IODA wspólny widok wymaga także zaznaczenia „Pokaż też komunikaty i ostrzeżenia na mapie”.
 
 Przeglądarka zapamiętuje wybory wszystkich checkboxów, także opcje pomocnicze warstw i podkład 3D. Ustawienia wracają po odświeżeniu lub ponownym otwarciu tego samego adresu aplikacji. Filtr komunikatów udostępnianych dziś zachowuje wybór po powrocie z archiwum do dzisiejszego dnia. Gdy pamięć przeglądarki jest niedostępna, wybory działają do zamknięcia strony.
 
@@ -121,6 +123,10 @@ Przybliż miejsce i wybierz **Widok 3D** po prawej stronie mapy. Możesz przesuw
 Włącz warstwę **Samoloty** w Lotnictwie, kliknij świeżą pozycję z dostępną wysokością i wybierz **Podążaj w 3D**. Kamera zewnętrzna i pierwsza osoba poruszają się wraz z samolotem; powrót lub Escape zachowuje kadr i warstwy Atlasu. Silnik Cesium jest lokalny i nie wymaga kluczy. Podstawowy globus zawiera lokalne granice Polski; OpenStreetMap można włączyć osobno. Widok doładowuje teren NMT / LiDAR GUGiK, bryły budynków OSM i miejskie drzewa Warszawy; brak danych oznacza jawną powierzchnię zastępczą. Animacja korzysta z opóźnionych raportów i ograniczonej predykcji, a utrata świeżych danych zatrzymuje ruch. [Obsługa, dokładność i weryfikacja](docs/aircraft3d.md).
 
 ### Odtwarzanie lotu z radarem w 3D
+
+**Lot 3D** na mapie uruchamia lokalną 20-minutową symulację bez radaru. Wystarczy przeglądarka z WebGL 2. Przyciski **Cała trasa**, **Podążaj** i **Orbita** mają skróty 1, 2 i 3. Zatrzymaj lot, przesuń kursor po profilu wysokości albo przejdź o 30 sekund w obie strony. Przyciski ze strzałkami na klawiaturze poza suwakiem przesuwają odtwarzanie o 10 sekund.
+
+Prędkość względem ziemi i tempo wznoszenia to oszacowania z pobliskich pozycji. Przechylenie jest przybliżone, a rozmiar samolotu dopasowuje się do ekranu. W przerwach dłuższych niż 120 sekund model znika. Mozaika ESA z 2021 roku jest tłem geograficznym niezależnym od daty lotu.
 
 Włącz **Sytuacja → Warstwy → Lotnictwo → Samoloty**, kliknij ikonę na mapie i wybierz **Odtwórz ostatni odcinek w 3D**. W tym samym panelu możesz wpisać sześć znaków ICAO i wybrać **Przygotuj odcinek 3D**. WICI wyszuka pozycje nad Polską i odpowiadające im klatki radaru. Jeśli brak wspólnej historii, wybierz **Zbieraj od teraz**. Po zamknięciu panelu postęp znajdziesz w Lotnictwie pod **Sprawdź stan**. Osobny przycisk **Otwórz zapisany lot z radarem w 3D** otwiera wcześniej przygotowane nagranie. [Obsługa odtwarzacza, zbieranie i znaczenie czasu](docs/flight-replay.md).
 
@@ -148,7 +154,7 @@ Uruchom WICI w trybie zwykłym. W górnym pasku wybierz **Asystent**, wklej kluc
 
 W panelu najpierw zobaczysz transkrypcję. Jeśli na mapie wybrano miasto, WICI podpowiada modelowi jego nazwę i nazwy dzielnic z lokalnej kopii PRNG. Następnie WICI wykonuje działania i wyświetla odpowiedź w historii rozmowy. Mikrofon wraca do nasłuchu po wyświetleniu wyniku. **Wycisz** wstrzymuje nasłuch. **Zakończ** lub zamknięcie panelu zatrzymuje rozmowę. Panel działa również w widoku lotu 3D.
 
-### Czym można sterować w v0.41.0
+### Czym można sterować w v0.42.0
 
 | Obszar | Dostępne działania |
 | --- | --- |
@@ -309,13 +315,18 @@ Ustawienia ogólne, takie jak `port`, wpisuj **przed sekcjami `[sources.…]`**.
 
 Przycisk **„WICI Noc”** w nagłówku przełącza między jasnym Atlasem i motywem nocnym; działa także klawiszami Enter i Spacja. Pierwszy start jest jasny. Przeglądarka zapamiętuje motyw — zmiana wyglądu zachowuje mapę, warstwy, filtry i otwarte szczegóły. Ponowne naciśnięcie przywraca Atlas. [Opis interfejsu i weryfikacji](docs/atlas-ui.md).
 
-- **„Sytuacja”**: wybierz dzień, rozwiń „Filtry i zakres”, ustaw województwo i włącz potrzebne warstwy. Kliknij karteczkę województwa, a potem komunikat, aby zobaczyć treść, daty, odnośnik do źródła i historię wersji.
-- **„Źródła”**: sprawdź ostatnie próby pobrania, błędy i zakres dostępnych danych; w razie potrzeby odśwież źródło ręcznie.
-- **Archiwum**: wybierz wcześniejszy dzień, aby przeglądać zapisane publikacje. Aplikacja nie pobiera brakujących dni i nie odtwarza historycznego stanu całej mapy. Bieżące warstwy, takie jak ruch, pogoda, samoloty, kolej i statki, są niezależne od dnia publikacji.
+- W **Sytuacji** wybierz region, rodzaj i dzień. Licznik województwa otwiera listę komunikatów. W szczegółach publikacji znajdziesz źródło, historię oraz przycisk **Otwórz w Analizie**. Możesz również rozwinąć wcześniejszą wersję i wybrać **Analizuj tę wersję**.
+- Na mapie przyciski pod skalą powiększenia pozwalają ukryć listę, wrócić do regionu, mierzyć łamaną i włączyć pełną mozaikę satelitarną. W pomiarze kliknij kolejne punkty. **Cofnij punkt** usuwa ostatni odcinek. **Esc** kończy pomiar.
+- W **Warstwach** wyszukaj nazwę lub źródło. Kliknij nazwę, żeby przejść do pełnych ustawień. **Aktywne** pokazuje zaznaczone warstwy danych i stan odczytu. Wybrana warstwa może być niedostępna w demo lub wymagać konfiguracji.
+- Gotowe zestawy dodają warstwy do obecnego wyboru. **Cofnij** wyłącza warstwy dodane przez ostatni zestaw, z pominięciem późniejszych zmian ręcznych. **Moje zestawy** przechowują nazwy oraz identyfikatory zaznaczonych warstw danych w przeglądarce. Ustawienia źródeł i położenie kamery są niezależne.
+- Po wybraniu prognozy lub załadowaniu historii radaru zamknij panel warstw. Paski na mapie sterują tymi samymi odtwarzaczami. Godziny dotyczą Warszawy. Radar podaje czas widocznej klatki także podczas pobierania kolejnej.
+- W **Analizie** przejdź do teczek, obszarów, reguł i zdarzeń ze skrótów lub menu narzędzi. Przycisk **CSV** pobiera widoczną stronę wyników albo węzły grafu. Plik zawiera źródło, strefę czasową, tryb, przedział oraz położenie kursora. Plik używa UTF-8 i separatora średnikowego. Wartości mogące uruchomić formuły otrzymują początkowy apostrof.
+- W **Źródłach** sprawdź stan, ostatnie próby pobrania i zakres danych. Filtry oddzielają źródła wymagające uwagi od wyłączonych.
+- W **archiwum** wybierz wcześniejszy dzień. Aplikacja nie pobiera brakujących dni. Bieżące warstwy ruchu, pogody, samolotów, kolei i statków są niezależne od dnia publikacji.
 
 Domyślnie lista obejmuje publikacje i aktualizacje źródła z wybranego dnia w strefie Europe/Warsaw. Opcja „Także ostrzeżenia IMGW i komunikaty RSO udostępniane dziś z innych dni” rozszerza dzisiejszy widok. Zapisany dokument pokazuje aktualną lokalną wersję; wcześniejsze wersje otworzysz w szczegółach.
 
-Karteczka województwa służy nawigacji, a zaznaczony obszar komunikatu nie musi być miejscem zdarzenia. Brak punktów na mapie lub brak komunikatów nie potwierdza braku zagrożenia. Pokrycie i opóźnienia zależą od źródła.
+Licznik województwa służy nawigacji, a zaznaczony obszar komunikatu nie musi być miejscem zdarzenia. Brak punktów na mapie lub brak komunikatów nie potwierdza braku zagrożenia. Pokrycie i opóźnienia zależą od źródła.
 
 ## Dane i kopia zapasowa
 
@@ -359,6 +370,16 @@ Testy Python działają offline. Z dostępnym Node.js możesz również uruchomi
 node --test tests/*.test.cjs
 node tests/ships_ui.cjs
 node tests/buses_ui.cjs
+```
+
+Nowe ścieżki możesz sprawdzić w Chromium z Playwright. Uruchom odizolowane demo i podaj jego adres w `WICI_UI_URL`. Przykład zakłada port 8765. Skrypt przerywa pracę poza lokalnym trybem demonstracyjnym.
+
+```sh
+WICI_UI_URL=http://127.0.0.1:8765 node scripts/check_studio_ui.cjs
+WICI_UI_URL=http://127.0.0.1:8765 node scripts/check_studio_ui.cjs --webgl
+node scripts/check_atlas_ui.cjs
+node scripts/check_night_ui.cjs
+uv run --locked python scripts/build_aircraft_model.py --check
 ```
 
 Testy asystenta w Chromium obejmują przebieg rozmowy, wyszukiwanie na mapie, loty pasażerskie i zgodność przełączników z ręcznym kliknięciem. Wymagają Playwright, Chromium i modułu `pngjs`. Korzystają z izolowanego serwera i testowych odpowiedzi usług.

@@ -186,7 +186,7 @@ window.WiciWorkspace = (() => {
   }
   function positionCard() {
     cardFrame = null; syncInspectorAccessibility();
-    if (active) options.map?.invalidateSize?.({pan: false});
+    if (active) options.map?.invalidateSize?.({pan: true, animate: false});
     const mapPanel = shell?.querySelector?.('.map-panel');
     if (mapPanel) {const top = mapPanel.offsetTop + 10, height = Math.max(260, mapPanel.offsetHeight - 20), key = `${top}:${height}`;
       if (key !== lastCardPosition) {lastCardPosition = key; shell.style.setProperty('--analysis-card-top', `${top}px`); shell.style.setProperty('--analysis-card-height', `${height}px`);}}
@@ -256,7 +256,12 @@ window.WiciWorkspace = (() => {
       const warning = (result.warnings || []).map(item => typeof item === 'string' ? item : item.message || item.code || JSON.stringify(item)).join(' · ');
       if (warning || messageKind === 'query') notify(warning, 'query');
       if (sourceEnabled && state.query.time.mode === 'live') sourceManager?.demandIndexes?.((result.items || []).filter(item => item.type === 'air_quality_station').map(item => item.native_id || item.source_object_id || item.ref.split(':').at(-1)));
-      if (store.getState().detailOpen) loadDetail();
+      // A closed card can still be pinned or captured. Refresh its existing
+      // selection against the new revision, without opening it or moving focus.
+      const current = store.getState();
+      if (current.detailOpen || (current.selectedRef && detail?.object?.ref === current.selectedRef)) {
+        loadDetail(false, !current.detailOpen);
+      }
     } catch (error) {
       if (error.name === 'AbortError' || run !== queryRun) return;
       if (error.status === 409 && retries < 2) return loadQuery(null, retries + 1);
@@ -273,21 +278,21 @@ window.WiciWorkspace = (() => {
     else if (state.selectedRef?.startsWith('hydro_station:')) params.set('metric', 'water_level');
     return params;
   }
-  async function loadDetail(more = false) {
-    const state = store.getState(); if (!active || !state.detailOpen || !state.selectedRef || !data) return;
+  async function loadDetail(more = false, background = false) {
+    const state = store.getState(); if (!active || (!background && !state.detailOpen) || !state.selectedRef || !data) return;
     const generation = state.detailRevision, selectedRef = state.selectedRef, run = ++detailRun, params = contextParams(state);
     detailAbort?.abort(); detailAbort = new AbortController(); const signal = detailAbort.signal;
     if (more && timeline?.next_cursor) params.set('cursor', timeline.next_cursor);
     if (more && timeline?.official_indices_next_cursor) params.set('index_cursor', timeline.official_indices_next_cursor);
     detailLoading = true; detailError = null; render();
-    const stillCurrent = () => active && run === detailRun && store.getState().detailOpen && store.getState().selectedRef === selectedRef && store.getState().detailRevision === generation;
+    const stillCurrent = () => active && run === detailRun && (background || store.getState().detailOpen) && store.getState().selectedRef === selectedRef && store.getState().detailRevision === generation;
     try {
       const path = `/workspace/objects/${encodeURIComponent(selectedRef)}`;
       const results = await Promise.all([request(`${path}?${params}`, null, {signal}), request(`${path}/timeline?${params}`, null, {signal})]);
       if (!stillCurrent()) return; detail = {...results[0], _detailRevision: generation, _queryRevision: state.queryRevision, _selectionKey: JSON.stringify([state.selectedRef, state.selectedVersion, state.selectedSensor, state.selectedMetric])}; timeline = more && timeline ? {...results[1], items: timeline.next_cursor ? [...timeline.items, ...results[1].items] : timeline.items,
         official_indices: timeline.official_indices_next_cursor ? [...timeline.official_indices, ...results[1].official_indices] : timeline.official_indices,
         next_cursor: timeline.next_cursor ? results[1].next_cursor : null, official_indices_next_cursor: timeline.official_indices_next_cursor ? results[1].official_indices_next_cursor : null} : results[1]; detailLoading = false; render();
-      if (wantsFocus) {wantsFocus = false; cardView.focus();}
+      if (!background && wantsFocus) {wantsFocus = false; cardView.focus();}
     } catch (error) {
       if (error.name === 'AbortError' || !stillCurrent()) return; detailLoading = false;
       detailError = error.status === 409 ? 'Zestaw danych zmienił się. Odśwież zestaw, aby ponownie otworzyć spójne szczegóły.' : error.message; render();
@@ -300,7 +305,7 @@ window.WiciWorkspace = (() => {
     if (fetchSensors && sourceEnabled && store.getState().query.time.mode === 'live' && ref.startsWith('air_quality_station:')) sourceManager?.loadSensors?.(ref.split(':').at(-1)).catch(error => notify(error.message));
   }
   function closeCard() {
-    wantsFocus = false; detailAbort?.abort(); ++detailRun; dispatch({type: 'CLOSE_CARD'});
+    wantsFocus = false; detailAbort?.abort(); detailLoading = false; ++detailRun; dispatch({type: 'CLOSE_CARD'});
     if (trigger?.isConnected && typeof trigger.focus === 'function') trigger.focus();
     else {const row = [...(shell.querySelectorAll?.('#analysis-table [data-ref]') || [])].find(item => item.dataset.ref === store.getState().selectedRef), control = row?.querySelector?.('.analysis-object-link'); if (control) control.focus(); else tableView.focusHeading();}
   }
@@ -447,6 +452,21 @@ window.WiciWorkspace = (() => {
     explorerTools.append(U.el('summary', 'Narzędzia'));
     const toolsBody = U.el('div', null, 'analysis-tools-body'); explorerTools.append(toolsBody);
     actions.append(toolbar.querySelector('.analysis-view-switch'), explorerTools);
+    const shortcuts = U.el('div',null,'analysis-shortcuts');
+    for (const [label,id] of [['Teczki','dossiers'],['Obszary','areas-open'],['Reguły','rules-open'],['Zdarzenia','events-open']]) {
+      const shortcut = U.button(label,()=>{
+        const target = document.getElementById('analysis-'+id);
+        if (id === 'dossiers') {
+          explorerTools.open = true; target.open = true; target.querySelector('summary').focus();
+        } else {
+          shortcut.focus(); target.click();
+        }
+      });
+      shortcut.setAttribute('aria-label','Otwórz narzędzie · '+label);
+      shortcuts.append(shortcut);
+    }
+    const empty = shell.querySelector('.analysis-inspector-empty');
+    empty?.append(shortcuts);
     const primary = U.el('div', null, 'analysis-explorer-primary');
     const searchField = search.closest('label'); searchField.classList.add('analysis-explorer-search');
     search.setAttribute('aria-label', 'Szukaj miejsca lub obiektu');
@@ -582,8 +602,6 @@ window.WiciWorkspace = (() => {
   function setActive(value) {
     if (!initialized || active === Boolean(value)) return; active = Boolean(value); host.hidden = !active; shell.classList.toggle('analysis-active', active); mapView.setActive(active); syncSources();
     document.body.classList.toggle('analysis-explorer', active);
-    const navigation = document.querySelector('.side-rail');
-    if (navigation) {if (active) document.querySelector('.topbar').insertBefore(navigation, document.querySelector('.topbar-actions')); else document.querySelector('.app-shell').prepend(navigation);}
     options.map?.zoomControl?.setPosition(active ? 'topright' : 'topleft');
     clearInterval(refreshTimer); refreshTimer = null;
     graphView?.setActive?.(active && (store.getState().graphMode !== 'map' || store.getState().layout.mobilePanel === 'graph'));

@@ -34,3 +34,22 @@ test('never borrows a future or expired radar scan, including on a backwards see
   }), [undefined,100,100,undefined,1300,undefined,100]);
   assert.deepEqual(radarAt(frames, 1000.01), {frame: frames[0], usable: false});
 });
+
+test('derived speed, bank and pitch remain continuous across a sample but never bridge a gap', () => {
+  const {motion} = require('../src/wici/static/js/flight-replay-data.js');
+  const track = [
+    {time:0,lat:0,lon:0,alt_m:500,heading:359},
+    {time:5,lat:.005,lon:0,alt_m:550,heading:0},
+    {time:10,lat:.010,lon:0,alt_m:550,heading:3},
+    {time:131,lat:.012,lon:0,alt_m:0,heading:270}
+  ];
+  const at = time => motion(track,sample(track,time));
+  assert.ok(Math.abs(at(5).speed-111.195)<.01);
+  assert.ok(at(5).bank>0 && at(5).pitch>0);
+  assert.equal(at(5).climb,5);
+  assert.ok(Math.abs(at(4.999).climb-at(5.001).climb)<.01);
+  assert.equal(at(10).climb,0);
+  assert.equal(at(0).climb,10);
+  assert.equal(at(10.01),null);
+  assert.equal(at(131),null);
+});

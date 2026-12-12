@@ -43,7 +43,22 @@ window.WiciRegion = (() => {
   function clip(){
     if(!map)return;
     const path=current&&!analysisOutsidePoland?'path(evenodd, "'+polygons(feature().geometry).flatMap(p=>p.map(r=>r.map(([lon,lat],i)=>{const p=map.latLngToLayerPoint([lat,lon]);return `${i?'L':'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`;}).join(' ')+' Z')).join(' ')+'")':'';
-    for(const [name,pane] of Object.entries(map.getPanes()))if(!['mapPane','tilePane','osmBase','administrativeBase','countryBorder','regionBoundary','popupPane','tooltipPane','trackingRoutes','trackingCursor'].includes(name))pane.style.clipPath=path;
+    for(const [name,pane] of Object.entries(map.getPanes()))if(!['mapPane','tilePane','osmBase','administrativeBase','atlasMosaic','atlasCities','measure','countryBorder','regionBoundary','popupPane','tooltipPane','trackingRoutes','trackingCursor'].includes(name))pane.style.clipPath=path;
+  }
+  // Keep the entire region visible when the workspace changes shape. A user
+  // pan, a saved camera or a close-up of an object always takes precedence.
+  let fitted;
+  function fitRegion() {
+    const target = cachedBounds(current ? feature() : country);
+    if (!target.isValid()) return;
+    map.fitBounds(target,{padding:[35,55],maxZoom:current?9:7,animate:false});
+    fitted = {center:map.getCenter?.(),zoom:map.getZoom?.()};
+  }
+  function resizeRegion() {
+    if (!fitted?.center || map.getZoom() !== fitted.zoom || analysisOutsidePoland) return;
+    const size = map.getSize();
+    if (size.x < 140 || size.y < 140) return;
+    if (map.project(fitted.center).distanceTo(map.project(map.getCenter())) < 2) fitRegion();
   }
   function select(code,{fit=true,notify=true}={}){
     const next=features.has(code)?code:'',changed=next!==current;
@@ -55,7 +70,7 @@ window.WiciRegion = (() => {
       outline=L.geoJSON(feature(),{pane:'regionBoundary',interactive:false,style:{color:'#db8524',weight:3,fill:false,interactive:false}});
       if(!analysisOutsidePoland)outline.addTo(map);
     }
-    if(fit){const target=cachedBounds(current?feature():country);if(target.isValid())map.fitBounds(target,{padding:[35,55],maxZoom:current?9:6,animate:false});}
+    if (fit) fitRegion(); else if (changed) fitted = null;
     clip();const note=document.getElementById('region-note');
     if(note)note.textContent=current?`Warstwy i komunikaty dla województwa: ${feature().properties.name}.`:'Cała Polska. Region zapamiętujemy w tej przeglądarce.';
     if(changed&&notify){map.closePopup();explicit.clear();document.dispatchEvent(new Event('wici:regionchange'));}
@@ -67,6 +82,7 @@ window.WiciRegion = (() => {
     map.createPane('regionBoundary').style.zIndex='415';
     let saved='';try{saved=localStorage.getItem(storageKey)||'';}catch{/* Storage may be blocked. */}
     select(saved,{notify:false});initialized=true;
+    map.on('resize',resizeRegion);
     map.on('moveend zoomend resize',clip);
     map.on('layeradd',()=>{if(clipFrame===null)clipFrame=requestAnimationFrame(()=>{clipFrame=null;clip();});});
   }
@@ -77,17 +93,33 @@ window.WiciRegion = (() => {
     const alias={sentinel2:'s2',sentinel5p:'s5p','position-quality':'quality'};
     const id=(alias[root]||root)+'-enabled';return rows.has(id)?[id]:[];
   }
-  function begin(url){
-    const ids=layerIds(url),revision=scopeRevision;let finished=false;
-    for(const id of ids)jobs.set(id,(jobs.get(id)||0)+1);updateProgress();
-    return result=>{if(finished)return;finished=true;for(const id of ids){jobs.set(id,Math.max(0,(jobs.get(id)||0)-1));if(revision===scopeRevision)outcomes.set(id,result||'ready');}updateProgress();};
+  function begin(url) {
+    const ids = layerIds(url), revision = scopeRevision;
+    if (!ids.length) return () => {};
+    let finished = false;
+    for (const id of ids) jobs.set(id,(jobs.get(id)||0)+1);
+    updateProgress();
+    return (result='ready', data) => {
+      if (finished) return;
+      finished = true;
+      if (result === 'ready') {
+        if (data?.status === 'error') result = 'error';
+        else if (data?.enabled === false || data?.status === 'disabled') result = 'disabled';
+        else if (data?.stale || data?.status === 'partial') result = 'partial';
+      }
+      for (const id of ids) {
+        jobs.set(id,Math.max(0,(jobs.get(id)||0)-1));
+        if (revision === scopeRevision && result !== 'cancelled') outcomes.set(id,result);
+      }
+      updateProgress();
+    };
   }
   async function trackedFetch(url,options){
     const finish=begin(url);
     try{
       const response=await fetch(url,options),json=response.json.bind(response);
       if(!response.ok)finish('error');
-      response.json=async()=>{try{const data=await json();finish(data?.status==='error'?'error':data?.stale||data?.status==='partial'?'partial':'ready');return data;}catch(error){finish('error');throw error;}};
+      response.json=async()=>{try{const data=await json();finish('ready',data);return data;}catch(error){finish('error');throw error;}};
       return response;
     }catch(error){finish(error.name==='AbortError'?'cancelled':'error');throw error;}
   }
@@ -97,11 +129,11 @@ window.WiciRegion = (() => {
       const enabled=document.getElementById(id);row.el.hidden=!enabled?.checked;if(row.el.hidden)continue;selected++;
       const text=row.statuses.map(el=>el?.textContent||'').filter(Boolean).join(' · '),info=explicit.get(id),pending=jobs.get(id)||0;
       const waiting=pending>0||info?.pending||/wczytywanie|odczyt w toku|łączenie|oczekiwanie/i.test(text);
-      const phase=enabled.disabled?'Niedostępna':document.hidden||/wstrzyman/i.test(text)?'Wstrzymana':waiting?'Wczytywanie':outcomes.get(id)==='error'?'Błąd odczytu':outcomes.get(id)==='partial'?'Dane częściowe':(info||text||outcomes.has(id))?'Odczyt zakończony':'Oczekuje na włączenie';
+      const phase=enabled.disabled?'Niedostępna':document.hidden||/wstrzyman/i.test(text)?'Wstrzymana':waiting?'Wczytywanie':outcomes.get(id)==='disabled'?'Niedostępna':outcomes.get(id)==='error'?'Błąd odczytu':outcomes.get(id)==='partial'?'Dane częściowe':(info||text||outcomes.has(id))?'Odczyt zakończony':'Oczekuje na włączenie';
       if(phase==='Wczytywanie')loading++;
       const value=[phase,pending?`${pending} zapytań`:null,info?`${info.done}/${info.total}`:null,text].filter(Boolean).join(' · ');
       if(row.text.textContent!==value)row.text.textContent=value;
-      row.el.dataset.state=phase;row.meter.hidden=!info?.total;if(info?.total){row.meter.max=info.total;row.meter.value=info.done;}
+      if(row.el.dataset.state!==phase)row.el.dataset.state=phase;row.meter.hidden=!info?.total;if(info?.total){row.meter.max=info.total;row.meter.value=info.done;}
     }
     const summary=document.getElementById('layer-progress-summary');if(summary)summary.textContent=`Postęp warstw · ${selected} wybranych · ${loading} wczytywanych`;
   }
@@ -127,5 +159,5 @@ window.WiciRegion = (() => {
     }
     document.addEventListener('visibilitychange',updateProgress);updateProgress();
   }
-  return {init,select,setAnalysisOutsidePoland(value){analysisOutsidePoland=Boolean(value);if(outline){if(analysisOutsidePoland)map.removeLayer(outline);else if(!map.hasLayer(outline))outline.addTo(map);}clip();},contains,matchesProvince,viewBox,bounds,ready:()=>initialized,code:()=>current,initProgress,progress:(id,value)=>{explicit.set(id,value);updateProgress();},begin,fetch:trackedFetch};
+  return {init,select,fitRegion,setAnalysisOutsidePoland(value){analysisOutsidePoland=Boolean(value);if(outline){if(analysisOutsidePoland)map.removeLayer(outline);else if(!map.hasLayer(outline))outline.addTo(map);}clip();},contains,matchesProvince,viewBox,bounds,ready:()=>initialized,code:()=>current,initProgress,progress:(id,value)=>{explicit.set(id,value);updateProgress();},begin,fetch:trackedFetch};
 })();

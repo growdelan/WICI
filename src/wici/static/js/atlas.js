@@ -16,7 +16,7 @@ window.WiciAtlas = (() => {
     framePending = true;
     schedule(() => {
       framePending = false;
-      if (!document.getElementById('situation')?.hidden) map?.invalidateSize({pan: false});
+      if (!document.getElementById('situation')?.hidden) map?.invalidateSize({pan: true, animate: false});
     });
   }
   function revealOnStackedLayout(target) {
@@ -73,7 +73,7 @@ window.WiciAtlas = (() => {
   });
   document.addEventListener('click', event => {
     const themeToggle = document.getElementById('theme-toggle');
-    if (layers?.open && !layers.contains(event.target) && !themeToggle?.contains(event.target)) layers.open = false;
+    if (layers?.open && !layers.contains(event.target) && !event.composedPath?.().includes(layers) && !themeToggle?.contains(event.target)) layers.open = false;
   });
   layers?.addEventListener('toggle', refreshLayout);
   for (const tab of document.querySelectorAll('.tab')) {

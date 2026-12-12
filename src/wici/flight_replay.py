@@ -1,4 +1,5 @@
-"""Serve one locally prepared flight and its time-matched radar tiles."""
+"""Serve a private recorded flight with radar tiles and an independent offline example."""
+import math
 import os
 from bisect import bisect_right
 from dataclasses import dataclass
@@ -185,16 +186,41 @@ def create_replay_router(root: Path, demo: bool):
     router = APIRouter(prefix='/api/flight-replay')
     store = FlightReplay(root / 'var' / 'live' / 'flight-replay')
 
-    def check_access(request: Request):
+    def check_origin(request: Request):
         if (request.headers.get('sec-fetch-site', 'same-origin') != 'same-origin'
                 or request.headers.get('origin', str(request.base_url).rstrip('/')) != str(request.base_url).rstrip('/')):
             raise HTTPException(403, 'Odczyt dostępny z WICI.')
+
+    def check_access(request: Request):
+        check_origin(request)
         if demo:
             raise HTTPException(404, 'Zapis rzeczywistego lotu jest dostępny w trybie zwykłym WICI.')
 
     def public_episode(request, snapshot):
         return JSONResponse({**snapshot.public,
                              'orthophoto_enabled': getattr(request.app.state, 'flight_orthophoto', None) is not None})
+
+    @router.get('/sample')
+    def sample(request: Request):
+        """A fictional daytime flight in southern Poland, independent of all recordings."""
+        check_origin(request)
+        points = []
+        lat, lon = 50.84, 16.87
+        for seconds in range(0, 1201, 5):
+            phase = seconds / 1200
+            heading = 103 + 25 * math.sin(seconds / 84) - 13 * math.sin(seconds / 43)
+            altitude = 3300 + 3100 * math.sin(math.pi * phase) - 1350 * phase
+            points.append(Position(time=1791712800 + seconds, lat=lat, lon=lon,
+                                   alt_m=round(altitude, 1), heading=round(heading, 2)))
+            # Five seconds of travel with a smooth climb and approach.
+            distance = (165 + 46 * math.sin(math.pi * phase)) * 5 / 111195
+            angle = math.radians(heading)
+            lat += distance * math.cos(angle)
+            lon += distance * math.sin(angle) / math.cos(math.radians(lat))
+        return {'label': 'Sudety – Małopolska', 'flight_source': 'Symulacja WICI',
+                'radar_source': 'bez danych', 'demo': True, 'sample': True,
+                'orthophoto_enabled': False, 'frames': [], 'points': points,
+                'note': 'Fikcyjna trasa demonstracyjna. Lot i parametry zostały wygenerowane lokalnie.'}
 
     @router.get('')
     def replay(request: Request):

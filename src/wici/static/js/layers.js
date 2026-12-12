@@ -4,7 +4,9 @@ window.WiciLayers = (() => {
   const selector = 'input[type="checkbox"][data-wici-layer][id]:not([data-layer-base])';
   function update() {
     const active = [...panel.querySelectorAll(selector)].filter(control => control.checked && !control.disabled);
-    document.getElementById('layer-selection').textContent = `· ${active.length} aktywnych`;
+    const count = active.length;
+    const suffix = count === 1 ? 'aktywna' : count % 10 >= 2 && count % 10 <= 4 && !(count % 100 >= 12 && count % 100 <= 14) ? 'aktywne' : 'aktywnych';
+    document.getElementById('layer-selection').textContent = `· ${count} ${suffix}`;
   }
   function register() {
     const names = Object.fromEntries([...panel.querySelectorAll(selector)].map(control => [control.id, control.dataset.wiciLayer]));

@@ -11,6 +11,7 @@ import httpx
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.gzip import GZipMiddleware
 
 from wici.aircraft import AircraftService, province_counts
 from wici.assistant import BODY_LIMITS, create_assistant_router
@@ -51,6 +52,18 @@ from wici.ukraine_collector import UkraineCollector
 from wici.weather import WeatherService
 from wici.workspace_api import create_workspace_router
 from wici.workspace_service import WorkspaceService
+
+
+class StaticCompression(GZipMiddleware):
+    """Compress text assets only. Preserve range requests and encoded imagery."""
+
+    async def __call__(self, scope, receive, send):
+        suffix = Path(scope['path']).suffix.lower()
+        if suffix in {'.js', '.css', '.svg', '.json', '.geojson', '.gltf'} and not any(
+                key == b'range' for key, _ in scope['headers']):
+            await super().__call__(scope, receive, send)
+        else:
+            await self.app(scope, receive, send)
 
 
 def create_app(demo=False, root=ROOT, config=None, client=None):
@@ -621,5 +634,5 @@ def create_app(demo=False, root=ROOT, config=None, client=None):
         if image is None:
             return JSONResponse({'detail':'Legenda EFFIS niedostępna'},status_code=503)
         return Response(image,media_type='image/png')
-    app.mount('/static',StaticFiles(directory=static),name='static')
+    app.mount('/static', StaticCompression(StaticFiles(directory=static), minimum_size=2048, compresslevel=3), name='static')
     return app

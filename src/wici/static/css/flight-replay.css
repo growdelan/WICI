@@ -77,3 +77,50 @@
 #aircraft-replay-counts {margin: 4px 0 9px; color: var(--muted); font-variant-numeric: tabular-nums}
 #aircraft-replay-background {color: var(--muted); font-size: 13px}
 #aircraft-replay-dialog [hidden] {display: none}
+
+/* The altitude chart and the time scrubber share a single observation clock. */
+#flight-replay-dialog {background:#0d1d28;border-color:#264452}
+#flight-replay-dialog .fr-header,#flight-replay-dialog .fr-deck {padding:13px 20px}
+#flight-replay-dialog button,#flight-replay-dialog select {border-color:#3a5666;border-radius:9px}
+#flight-replay-dialog button:hover:enabled {background:#2a4957;color:white}
+#flight-replay-dialog #flight-replay-play {background:#83eed0;color:#092e2e;min-width:100px;border:0}
+#flight-replay-dialog .fr-view,#flight-replay-dialog .fr-hud,#flight-replay-banner {background:#081c28e8;border:1px solid #cce2f02b;backdrop-filter:blur(14px);border-radius:12px}
+#flight-replay-banner {position:absolute;left:16px;top:15px;z-index:1;color:#abf4dd;font-weight:650;font-size:12px;letter-spacing:1px;padding:8px 12px;text-transform:uppercase}
+.fr-hud {padding:10px 16px;gap:22px}
+.fr-hud strong {font-size:18px}
+.fr-hud div+div {border-left:1px solid #bed3d638;padding-left:18px}
+.fr-slider {margin:8px 0;height:42px}
+.fr-slider svg {height:100%}
+.fr-slider #flight-replay-profile {stroke:#7be4c6;stroke-width:1.75}
+.fr-slider #flight-replay-fill {fill:#50cca926;stroke:none}
+#flight-replay-time {appearance:none;-webkit-appearance:none;display:block}
+#flight-replay-time::-webkit-slider-runnable-track {background:none}
+#flight-replay-time::-webkit-slider-thumb {appearance:none;width:15px;height:15px;background:#a2ffe4;border:2px solid #173047;border-radius:50%;box-shadow:0 0 0 3px #8affed40}
+#flight-replay-time::-moz-range-track {background:none}
+#flight-replay-playhead {position:absolute;top:0;bottom:0;border-left:2px solid #b5fff1;pointer-events:none}
+#flight-replay-preview {position:absolute;z-index:2;bottom:100%;margin-left:-87px;left:50%;min-width:174px;text-align:center;padding:6px 10px;background:#05151ff5;color:white;font-size:12px;border-radius:8px;pointer-events:none}
+#flight-replay-dialog .fr-controls button,#flight-replay-dialog .fr-controls select {min-height:40px;padding:7px 12px}
+#flight-replay-dialog .fr-section {color:#81d9c7}
+#flight-replay-status {font-size:12px}
+#flight-replay-dialog[data-state=error] .fr-viewport:after {content:"Brak dostępnej sceny";position:absolute;inset:38% 0 auto;text-align:center;color:#cedfe4;font-size:19px}
+@media(max-width:700px) {
+  #flight-replay-dialog .fr-header,#flight-replay-dialog .fr-deck {padding:10px}
+  .fr-header h2 {font-size:16px;letter-spacing:-.3px}
+  #flight-replay-dialog .fr-header button {font-size:12px;padding:6px 9px}
+  #flight-replay-dialog .fr-header #assistant-toggle span {display:none}
+  #flight-replay-dialog .fr-view {right:50%;transform:translateX(50%);white-space:nowrap;top:10px}
+  #flight-replay-dialog .fr-view button {font-size:12px;padding:6px 12px;min-height:36px}
+  #flight-replay-banner {top:62px;left:50%;transform:translateX(-50%);font-size:10px;white-space:nowrap}
+  .fr-hud {gap:8px;left:50%;transform:translateX(-50%);padding:8px;white-space:nowrap;bottom:36px}
+  .fr-hud div+div {padding-left:6px}
+  .fr-hud strong {font-size:13px}
+  .fr-hud span {font-size:10px}
+  #flight-replay-dialog .fr-controls button {font-size:12px;padding:6px 8px}
+  .fr-controls {gap:5px}
+  .fr-controls #flight-replay-status {flex-basis:auto}
+  #flight-replay-dialog #flight-replay-play {min-width:75px}
+  #flight-replay-elapsed {margin-left:auto;font-size:12px}
+  .fr-sources,.fr-basemap,.fr-note {font-size:11px}
+  .fr-slider {height:35px}
+}
+#flight-replay-example {position:absolute;left:50%;top:54%;transform:translateX(-50%);z-index:2;white-space:nowrap}

@@ -77,7 +77,7 @@ const layerIds = ['osm-enabled', 'fires-enabled', 'effis-enabled', 'traffic-enab
 
     // Opening layer controls preserves real controls and their independent settings.
     await page.locator('#layer-panel > summary').click();
-    assert.equal(await page.locator('.layer-group > summary').count(), 13);
+    assert.equal(await page.locator('.layer-group > summary').count(), 14);
     // v0.24.3 keeps every group collapsed; opening the panel alone does not expose controls.
     await page.locator('.layer-group').filter({has: page.locator('#weather-wind')}).locator(':scope > summary').click();
     await page.locator('#weather-wind').check();
