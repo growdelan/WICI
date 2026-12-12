@@ -173,7 +173,7 @@ window.WiciWeather = (() => {
     controls.wind.addEventListener('change', () => sync()); controls.rain.addEventListener('change', () => sync());
     controls.mode.addEventListener('change', () => selectMode(controls.mode.value));
     controls.animation.addEventListener('change', render);
-    controls.hour.addEventListener('input', render);
+    controls.hour.addEventListener('input', () => {stopPlayback(); render();});
     controls.play.addEventListener('click', () => {
       if (playback !== null || pendingPlay) { stopPlayback(); return; }
       if (!visible || document.hidden) return;

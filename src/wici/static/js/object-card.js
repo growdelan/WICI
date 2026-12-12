@@ -115,11 +115,39 @@ window.WiciObjectCard = function (host, actions) {
       const technical = U.el('details', null, 'analysis-card-technical'); technical.append(U.el('summary', 'Dane techniczne i aktualność')); (object.type.endsWith('_station') ? secondaryActions : data).append(technical);
       dl(technical, [['Identyfikator', object.ref], ['Dostępność', U.statusNames[object.availability] || object.availability || 'Dostępne'], ['Aktualność', U.statusNames[object.freshness] || object.freshness || 'Według czasu źródła']]);
       if (!object.geometry && !Number.isFinite(object.latitude) && !(object.areas || object.area_refs || []).length) technical.append(U.el('p', 'Brak ustalonej geometrii. Obiekt jest dostępny w katalogu.', 'muted'));
+      let selectedPublication;
       if (object.type === 'communication') {
-        const communication = detail.communication || {}, versions = detail.versions || communication.history || [], selected = versions.find(version => String(version.id || version.version_id || version.version_number) === String(state.selectedVersion));
-        if (selected) data.append(U.el('p', `Wersja źródłowa ${selected.version_number || selected.id}`, 'notice'));
-        dl(data, [['Publikacja', U.date(object.date_precision === 'day' || object.time_precision === 'day' ? communication.source_published_date || object.metadata?.source_published_date || String(object.published_at || '').slice(0, 10) : object.published_at || communication.source_published_at || communication.source_published_date)], ['Ważność od', U.date(object.valid_from || communication.valid_from)], ['Ważność do', U.date(object.valid_until || communication.valid_until)], ['Udostępnianie RSO od', U.date(object.display_from || communication.display_from)], ['Udostępnianie RSO do', U.date(object.display_until || communication.display_until)]]);
-        data.append(U.el('div', selected?.text || communication.text || object.metadata?.text || 'Brak treści w zapisanym materiale.', 'document-text'));
+        const communication = detail.communication || {}, versions = detail.versions || communication.history || [];
+        const selected = versions.find(version =>
+          String(version.id || version.version_id || version.version_number) === String(state.selectedVersion));
+        selectedPublication = selected;
+        const historic = selected && String(selected.id) !== String(communication.document_version_id);
+        if (selected) {
+          title.textContent = selected.title || object.label;
+          data.append(U.el('p', `Wersja źródłowa ${selected.version_number || selected.id}`, 'analysis-version'));
+        }
+        // The API keeps the current publication's validity and RSO window next
+        // to the version archive. Never attach those dates to an older text.
+        if (historic) {
+          dl(data, [['Publikacja', U.date(selected.source_published_at)],
+            ['Aktualizacja źródła', U.date(selected.source_updated_at)], ['Odczyt wersji', U.date(selected.created_at)]]);
+        } else {
+          const dayOnly = object.date_precision === 'day' || object.time_precision === 'day';
+          const published = dayOnly ? communication.source_published_date || object.metadata?.source_published_date ||
+            String(object.published_at || '').slice(0, 10) : object.published_at || communication.source_published_at || communication.source_published_date;
+          const dates = [['Publikacja', U.date(published)]];
+          if (object.valid_from || object.valid_until || communication.valid_from || communication.valid_until) {
+            dates.push(['Ważność od', U.date(object.valid_from || communication.valid_from)],
+              ['Ważność do', U.date(object.valid_until || communication.valid_until)]);
+          }
+          if (object.source_id === 'rso') {
+            dates.push(['Udostępnianie RSO od', U.date(object.display_from || communication.display_window?.valid_from || communication.display_from)],
+              ['Udostępnianie RSO do', U.date(object.display_until || communication.display_window?.valid_until || communication.display_until)]);
+          }
+          dl(data, dates);
+        }
+        const text = selected ? selected.text : communication.text || object.metadata?.text;
+        data.append(U.el('div', text || 'Brak treści w zapisanym materiale.', 'document-text'));
         const history = section(body, 'Historia wersji');
         for (const version of versions) history.append(U.button(`Wersja ${version.version_number || version.id} · ${U.date(version.created_at || version.source_updated_at)}`, () => {showTab('details'); actions.version(version.id || version.version_id || version.version_number);}));
         if (!versions.length) history.append(U.el('p', 'Brak dodatkowych zapisanych wersji.', 'muted'));
@@ -213,8 +241,8 @@ window.WiciObjectCard = function (host, actions) {
       }
       if (!historyPanel.children.length) historyPanel.append(U.el('p', 'Dla tego obiektu nie ma osobnej historii. Zapisane materiały znajdziesz w teczkach.', 'muted'));
       const provenance = section(secondaryActions, 'Pochodzenie'), source = detail.selected_measurement?.provenance || object.measurement?.provenance || object.provenance || object.metadata?.provenance || {};
-      dl(provenance, [['Źródło', source.attribution || object.metadata?.source_name || object.source_id], ['Odczyt źródła', U.date(detail.selected_measurement?.fetched_at || object.measurement?.fetched_at || object.fetched_at || source.fetched_at)], ['Stan zestawu', U.date(state.asOf)], ['Geometria', ['ua_region', 'civil_alert'].includes(object.type) ? 'Bieżące granice NEPTUN. Dawne wersje granic nie są odtwarzane.' : M?.isMoving(object) ? 'Raporty pozycji ADS-B / AIS. Zakres czasu pochodzi z lokalnego zapisu sesji.' : object.type.endsWith('_station') ? 'Ostatnie zapisane metadane; bez odtwarzania dawnych lokalizacji' : 'Lokalne granice PRG / GUGiK']]);
-      const link = U.safeLink(source.url || source.source_url || detail.communication?.source_url || detail.communication?.original_url || object.metadata?.source_url); if (link) provenance.append(link);
+      dl(provenance, [['Źródło', source.attribution || object.metadata?.source_name || object.source_id], ['Odczyt źródła', U.date(selectedPublication?.created_at || detail.selected_measurement?.fetched_at || object.measurement?.fetched_at || object.fetched_at || source.fetched_at)], ['Stan zestawu', U.date(state.asOf)], ['Geometria', ['ua_region', 'civil_alert'].includes(object.type) ? 'Bieżące granice NEPTUN. Dawne wersje granic nie są odtwarzane.' : M?.isMoving(object) ? 'Raporty pozycji ADS-B / AIS. Zakres czasu pochodzi z lokalnego zapisu sesji.' : object.type.endsWith('_station') ? 'Ostatnie zapisane metadane; bez odtwarzania dawnych lokalizacji' : 'Lokalne granice PRG / GUGiK']]);
+      const link = U.safeLink(selectedPublication ? selectedPublication.original_url : source.url || source.source_url || detail.communication?.source_url || detail.communication?.original_url || object.metadata?.source_url); if (link) provenance.append(link);
       if (object.source_id?.includes('imgw')) provenance.append(U.el('p', 'Źródłem pochodzenia danych jest Instytut Meteorologii i Gospodarki Wodnej – Państwowy Instytut Badawczy. Dane Instytutu zostały przetworzone.', 'muted'));
     }
     if (alertNodes) {

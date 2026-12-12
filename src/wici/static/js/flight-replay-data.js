@@ -30,11 +30,39 @@
     const heading = Number.isFinite(a.heading) ? a.heading : derived;
     if (time === a.time) return {...a, heading, index, measured: true};
     const weight = (time - a.time) / (b.time - a.time);
+    const next = points[index+2];
+    const target = Number.isFinite(b.heading) ? b.heading :
+      (next && next.time-b.time<=MAX_POSITION_GAP ? course(b,next) : derived);
     return {index, time, lat: a.lat + (b.lat - a.lat) * weight,
       lon: compass(a.lon + turn(a.lon, b.lon) * weight + 180) - 180,
       alt_m: a.alt_m + (b.alt_m - a.alt_m) * weight,
-      heading: Number.isFinite(heading) && Number.isFinite(b.heading) ? compass(heading + turn(heading, b.heading) * weight) : heading,
+      heading: Number.isFinite(heading) && Number.isFinite(target) ? compass(heading + turn(heading, target) * weight) : heading,
       measured: false};
+  }
+  // Read only samples in the same leg, including at the first/last observation.
+  // A time-symmetric window makes the pose deterministic when scrubbing backwards.
+  function motion(points, point) {
+    if (!point) return null;
+    let first = point.index, last = first;
+    while (first > 0 && points[first].time > point.time-3 &&
+           points[first].time-points[first-1].time <= MAX_POSITION_GAP) first--;
+    while (last+1 < points.length && points[last].time < point.time+3 &&
+           points[last+1].time-points[last].time <= MAX_POSITION_GAP) last++;
+    if (first === last) return null;
+    const start = sample(points,Math.max(points[first].time,point.time-3));
+    const end = sample(points,Math.min(points[last].time,point.time+3));
+    const dt = end.time-start.time;
+    const h = Math.sin(radians(end.lat-start.lat)/2)**2 +
+      Math.cos(radians(start.lat))*Math.cos(radians(end.lat))*Math.sin(radians(end.lon-start.lon)/2)**2;
+    const speed = 12742017.6*Math.asin(Math.sqrt(Math.min(1,h))) / dt;
+    const climb = (end.alt_m-start.alt_m)/dt;
+    const turnRate = Number.isFinite(start.heading) && Number.isFinite(end.heading)
+      ? radians(turn(start.heading,end.heading)) / dt : 0;
+    const limit = (angle, cap) => Math.min(radians(cap),Math.max(-radians(cap),angle));
+    // Coordinated-turn approximation for the model only. These are not attitude measurements.
+    const bank = speed > 15 ? limit(Math.atan(speed * turnRate / 9.80665),28) : 0;
+    const pitch = speed > 15 ? limit(Math.atan2(climb,speed),14) : 0;
+    return {speed,climb,bank,pitch};
   }
   function radarAt(frames, time) {
     const frame = frames[atOrBefore(frames, time)];
@@ -49,7 +77,7 @@
     }
     return result;
   }
-  const api = {MAX_POSITION_GAP, sample, radarAt, legs};
+  const api = {MAX_POSITION_GAP, sample, motion, radarAt, legs};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.WiciFlightReplayData = api;
 })(typeof window !== 'undefined' ? window : globalThis);

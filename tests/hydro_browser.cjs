@@ -117,10 +117,15 @@ test('main reload scheduler, real Leaflet hit ordering and open hydrology popup 
   stateNow=await markerState(page);assert.equal(stateNow.identity,true);assert.match(stateNow.content,/420 cm/);
   // Transport failure retains the same popup, with the error disclosed in its content.
   fail=true;await page.clock.runFor(300000);
+  // The ten-minute age threshold can make the popup stale before the aborted
+  // request settles. Wait for the retry to be scheduled before advancing time.
+  await page.waitForFunction(()=>document.getElementById('hydro-stations-status').textContent.includes('Nie udało się odświeżyć hydrologii'));
+  assert.equal(stationReads,6); // Three successful reads, then three transport attempts.
   await page.waitForFunction(()=>window.hydroMarker.getPopup().getElement()?.textContent.includes('aktualność niepotwierdzona'));
   stateNow=await markerState(page);assert.equal(stateNow.open,true);assert.equal(stateNow.identity,true);assert.equal(stateNow.color,'#6b7780');
   fail=false;reply={...reply,items:[]};await page.clock.runFor(300000);
   await page.waitForFunction(()=>!state.map.hasLayer(window.hydroMarker));assert.equal((await markerState(page)).open,false);
+  assert.equal(stationReads,7);
   if(!await page.locator('#hydro-stations').isVisible())await page.locator('#layer-panel > summary').click();
   await page.locator('#hydro-stations').uncheck();await page.locator('#hydro-warnings').uncheck();
   // Leaflet removes a fading popup after 200ms; the browser clock is paused.

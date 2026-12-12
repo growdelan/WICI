@@ -7,4 +7,22 @@
   <symbol id="chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
   <symbol id="sliders" viewBox="0 0 24 24"><path d="M4 7h4m4 0h8M4 17h8m4 0h4M8 4v6m4 4v6M12 14h4v6h-4"/></symbol>
   <symbol id="x" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="find" viewBox="0 0 24 24"><path d="M21 21l-5-5 M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0"/></symbol>
+  <symbol id="pin" viewBox="0 0 24 24"><path d="M19 10q0 5-7 12-7-7-7-12a7 7 0 1 1 14 0 M14.5 10a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0"/></symbol>
+  <symbol id="stack" viewBox="0 0 24 24"><path d="m3 7 9-5 9 5-9 5z M3 12l9 5 9-5 M3 17l9 5 9-5"/></symbol>
+  <symbol id="fit" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></symbol>
+  <symbol id="center" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0 M12 2v4m0 12v4M2 12h4m12 0h4 M12 11v2"/></symbol>
+  <symbol id="plane" viewBox="0 0 24 24"><path d="M12 2q2 0 2 7l8 5v2l-8-2v5l3 2v1l-5-1-5 1v-1l3-2v-5l-8 2v-2l8-5q0-7 2-7Z"/></symbol>
+  <symbol id="cloud" viewBox="0 0 24 24"><path d="M5 15a4 4 0 0 1 0-8A6 6 0 0 1 16 6a5 5 0 0 1 3 9 M10 13l-2 5m7-5-3 8m6-4-1 3"/></symbol>
+  <symbol id="water" viewBox="0 0 24 24"><path d="M2 8q2-3 5 0t5 0t5 0t5 0M2 13q2-3 5 0t5 0t5 0t5 0M2 18q2-3 5 0t5 0t5 0t5 0"/></symbol>
+  <symbol id="scope" viewBox="0 0 24 24"><path d="M3 19v-8m6 8V5m6 14v-5m6 5V2"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><path d="M6 4v16l14-8Z"/></symbol>
+  <symbol id="night" viewBox="0 0 24 24"><path d="M5 16 18 3m-7 13L22 5M3 12l8-8M8 18a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></symbol>
+  <symbol id="road" viewBox="0 0 24 24"><path d="M8 3 3 21M16 3l5 18M12 3v3m0 5v3m0 5v2"/></symbol>
+  <symbol id="globe" viewBox="0 0 24 24"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2q-9 10 0 20 9-10 0-20Z"/></symbol>
+  <symbol id="undo" viewBox="0 0 24 24"><path d="M4 10h11a6 6 0 0 1 0 12h-2M9 5l-5 5 5 5"/></symbol>
+  <symbol id="expand" viewBox="0 0 24 24"><path d="M4 8l8 8 8-8"/></symbol>
+  <symbol id="folder" viewBox="0 0 24 24"><path d="M3 5h7l2 3h9v12H3Z"/></symbol>
+  <symbol id="star" viewBox="0 0 24 24"><path d="m12 2 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z"/></symbol>
+  <symbol id="ruler" viewBox="0 0 24 24"><path d="m2 16 14-14 6 6-14 14zM6 12l3 3m0-6 2 2m1-5 3 3"/></symbol>
 </svg>

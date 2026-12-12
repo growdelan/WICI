@@ -96,8 +96,10 @@ def hull(mesh, sections, rear, front, sides=8):
 
 def geometry():
     cream, teal, red = (Geometry() for _ in range(3))
-    hull(cream, [(-10, .15, .8, .7), (-6, 0, 1.5, 1.45), (12, 0, 1.5, 1.45)],
-         (-14, .25, 0), (18, .1, 0))
+    hull(cream, [(-13, .52, .31, .3), (-10, .25, .92, .91), (-6, 0, 1.5, 1.45),
+                 (12, 0, 1.5, 1.45), (14, 0, 1.47, 1.4), (15.5, -.11, 1.24, 1.25),
+                 (16.6, -.25, .95, .96), (17.55, -.34, .55, .55)],
+         (-14, .55, 0), (18, -.35, 0), sides=24)
     for side in (-1, 1):
         # Swept main wings and horizontal stabilizers have real thickness.
         prism(cream, [(5, .35, side), (-1, .95, side*15), (-3.7, .95, side*15),
@@ -109,24 +111,42 @@ def geometry():
         red.surface([(-1, .962, side*15), (-3.7, .962, side*15),
                      (-5.5+1.8*fraction, .35+.6*fraction+.012, side*14),
                      (5-6*fraction, .35+.6*fraction+.012, side*14)])
-        # Two compact teal engine pods and pylons distinguish a transport aircraft.
+        # Swept vertical tips, nacelles with intake lips and mounting struts.
+        red.surface([(-1, .95, side*15), (-1.84, 2.26, side*15),
+                     (-3.31, 2.26, side*15), (-3.7, .95, side*15)])
         pod = Geometry()
-        hull(pod, [(-1.4, -.85, .48, .48), (2.5, -.85, .65, .65)],
-             (-1.8, -.85, 0), (2.8, -.85, 0), sides=6)
+        hull(pod, [(-.75, -.77, .35, .35), (.55, -.77, .67, .67),
+                   (2.1, -.77, .73, .73), (3.15, -.77, .69, .69)],
+             (-1.1, -.77, 0), (3.16, -.77, 0), sides=16)
         offset = len(teal.positions)
         teal.positions.extend((x, y, z+side*4.5) for x, y, z in pod.positions)
         teal.normals.extend(pod.normals)
         teal.indices.extend(index+offset for index in pod.indices)
-        teal.surface([(-.2, -.3, side*4.5), (1.8, -.3, side*4.5),
-                      (1.8, .5, side*4.5), (-.2, .5, side*4.5)])
-        # Windshield panels lie on the upper fuselage facets immediately behind the nose.
-        slope = (1.5-1.5/math.sqrt(2))/(1.45/math.sqrt(2))
-        teal.surface([(10.6, 1.512, 0), (12, 1.512, 0),
-                      (12, 1.512-slope*.7, side*.7), (10.6, 1.512-slope*.7, side*.7)])
-    # Thin triangular vertical tail: the overall model is exactly eight metres high.
-    fin = [(-13.2, .8, -.16), (-7.8, .8, -.16), (-12.2, 6.5, -.16),
-           (-13.2, .8, .16), (-7.8, .8, .16), (-12.2, 6.5, .16)]
-    teal.solid(fin, [(0, 1, 2), (3, 4, 5), (0, 1, 4, 3), (1, 2, 5, 4), (2, 0, 3, 5)])
+        for i in range(16):
+            p, q = i*math.tau/16, (i+1)*math.tau/16
+            cream.surface([(3.18, -.77+r*math.sin(t), side*4.5+r*math.cos(t))
+                           for r, t in ((.69, p), (.69, q), (.57, q), (.57, p))])
+        prism(cream, [(-.2, .5, side*4.36), (2.3, .5, side*4.36),
+                      (2.3, .5, side*4.64), (-.2, .5, side*4.64)], .86)
+        # Cockpit glazing wraps around the sloping nose.
+        teal.surface([(15.32, .94, side*.69), (16.03, .86, side*.06),
+                      (16.87, .47, side*.06), (16.13, .51, side*.94)])
+        teal.surface([(14.43, .81, side*1.17), (15.2, .91, side*.79),
+                      (16, .5, side*1.03), (14.56, .44, side*1.33)])
+        for i in range(23):
+            x = -5.8+i*.8
+            teal.surface([(x+.14*math.cos(t), y, side*(1.46-.18*y))
+                          for t in (j*math.tau/8 for j in range(8))
+                          for y in [.3+.19*math.sin(t)]])
+        teal.surface([(-6, -.3, side*1.44), (12, -.3, side*1.44),
+                      (12, -.52, side*1.38), (-6, -.52, side*1.38)])
+        red.surface([(-13.21, 4.68, side*.175), (-10.95, 4.68, side*.175),
+                     (-11.55, 5.57, side*.175), (-13.45, 5.57, side*.175)])
+    # Swept fin with a flat cap. Preserve the existing 32 × 8 × 30 m envelope.
+    fin = [(x, y, z) for z in (-.16, .16) for x, y in
+           [(-12.2, .65), (-7.9, .65), (-12.15, 6.5), (-13.7, 6.5)]]
+    teal.solid(fin, [(0, 1, 2, 3), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5),
+                     (2, 3, 7, 6), (3, 0, 4, 7)])
     return [cream, teal, red]
 
 
@@ -157,7 +177,7 @@ def build():
                            'material': material, 'mode': 4})
     materials = [{'name': name, 'pbrMetallicRoughness': {'baseColorFactor': color, 'metallicFactor': 0,
                   'roughnessFactor': .76}, 'doubleSided': True} for name, color in [
-                      ('WICI cream', [.91, .86, .73, 1]), ('WICI teal', [.045, .29, .30, 1]),
+                      ('WICI cream', [.96, .96, .92, 1]), ('WICI teal', [.013, .164, .184, 1]),
                       ('WICI red', [.77, .16, .13, 1])]]
     model = {'asset': {'version': '2.0', 'generator': 'WICI original procedural aircraft',
                       'copyright': 'WICI; original schematic geometry, MIT'},

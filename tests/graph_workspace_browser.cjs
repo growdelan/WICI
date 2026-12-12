@@ -489,6 +489,8 @@ test('Graph UI: selecting a historical communication node retains the chosen ver
     assert.equal(data.edges.some(edge=>edge.source_ref===ref && edge.target_ref==='area:prg:12'),false);
     await page.waitForFunction(()=>document.getElementById('analysis-card').textContent.includes('Pierwsza treść i obszar'));
     assert.match(await page.locator('#analysis-card').innerText(),/Pierwsza treść i obszar/);
+    assert.equal(await page.locator('#analysis-card-title').innerText(),'TEST graf — wersja A');
+    assert.doesNotMatch(await page.locator('.analysis-card-data').innerText(),/Udostępnianie RSO|Ważność od/);
     await page.locator('#analysis-close-card').click(); await page.locator('#analysis-view-both').click();
     const areas=await page.evaluate(()=>{
       const result=[];

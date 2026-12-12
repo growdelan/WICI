@@ -134,7 +134,7 @@ async function contrastInventory(page, screen) {
     await page.goto(base.href); await ready(page);
     assert.equal(await page.locator('html').getAttribute('data-theme'), 'light', 'First run stays Atlas despite OS dark mode.');
     assert.equal(await page.locator('.layer-group[open]').count(), 0);
-    const layerCount = await page.locator('.layer-group').count(); assert.equal(layerCount, 13);
+    const layerCount = await page.locator('.layer-group').count(); assert.equal(layerCount, 14);
     await shot(page, 'light-desktop');
     inventories.push(await contrastInventory(page, 'light-desktop'));
     await theme(page, 'dark', 'Enter');
@@ -145,8 +145,9 @@ async function contrastInventory(page, screen) {
     let earlyTheme;
     await page.route('**/static/css/app.css', async route => {
       // Chromium's speculative loader may request CSS before the parser reaches
-      // the blocking bootstrap. Hold stylesheet delivery, not its request time.
-      await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark', null, {timeout: 3000});
+      // the blocking bootstrap. Poll by timer because the held CSS can block
+      // requestAnimationFrame until after this route continues.
+      await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark', null, {polling: 25, timeout: 3000});
       earlyTheme = await page.evaluate(() => document.documentElement.dataset.theme);
       await route.continue();
     });
@@ -316,10 +317,17 @@ async function contrastInventory(page, screen) {
       for (const [e] of window.__nightOccluders) e.style.visibility = 'hidden';
     });
     await theme(page, 'light');
-    const raster = page.locator('.leaflet-overlay-pane > img').last(), lightRaster = await raster.screenshot();
+    const raster = page.locator('.leaflet-overlay-pane > img').last();
+    // At fractional panel widths locator.screenshot rounds outwards, including
+    // a row/column of themed background. Compare every fully covered pixel.
+    const box = await raster.boundingBox(), x = Math.ceil(box.x), y = Math.ceil(box.y);
+    const clip = {x, y, width:Math.floor(box.x + box.width)-x, height:Math.floor(box.y + box.height)-y};
+    assert.ok(clip.width > 0 && clip.height > 0);
+    const lightRaster = await page.screenshot({clip});
     fs.writeFileSync(path.join(output, 'source-raster-light.png'), lightRaster);
     await theme(page, 'dark');
-    const darkRaster = await raster.screenshot(); fs.writeFileSync(path.join(output, 'source-raster-dark.png'), darkRaster);
+    assert.deepEqual(await raster.boundingBox(), box);
+    const darkRaster = await page.screenshot({clip}); fs.writeFileSync(path.join(output, 'source-raster-dark.png'), darkRaster);
     assert.ok(darkRaster.equals(lightRaster), 'Source raster pixels remain identical in both themes.');
     await page.evaluate(() => {for (const [e, value] of window.__nightOccluders) e.style.visibility = value;});
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#map, #map *')].filter(e => getComputedStyle(e).filter !== 'none' && !e.closest('.leaflet-osmBase-pane')).map(e => e.className.baseVal || e.className || e.id)), [], 'Only osmBase tiles may receive a filter.');

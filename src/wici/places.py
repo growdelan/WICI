@@ -3,23 +3,32 @@ import asyncio
 import gzip
 import json
 import re
+from bisect import bisect_left
 from collections import OrderedDict, defaultdict
 from dataclasses import dataclass
 from difflib import get_close_matches
 from functools import lru_cache
-from itertools import zip_longest
+from itertools import islice, zip_longest
 from pathlib import Path
 from threading import Lock
 from time import monotonic
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from wici.geo import units
 from wici.places_live import LivePlaceError, name_key, search_live_places, search_live_street
 
 DATA = Path(__file__).with_name('data') / 'places-pl.json.gz'
-router = APIRouter(prefix='/api/places')
+
+
+async def require_local_request(request: Request):
+    if (request.headers.get('sec-fetch-site', 'same-origin') != 'same-origin'
+            or request.headers.get('origin') not in (None, str(request.base_url).rstrip('/'))):
+        raise HTTPException(403, 'Niedozwolone pochodzenie.')
+
+
+router = APIRouter(prefix='/api/places', dependencies=[Depends(require_local_request)])
 _load_lock = Lock()
 
 
@@ -67,6 +76,33 @@ class PlaceIndex:
             for spelling in form_keys | {key}:
                 if ' ' in spelling:
                     self.joined_keys[spelling.replace(' ', '')].add(spelling)
+
+        # City names come first, even for short prefixes with hundreds of villages.
+        self.prefixes = (sorted({key for key, places in self.names.items()
+                                 if any(place.kind == 'city' for place in places)}), sorted(self.names))
+
+    def _suggestions(self, key):
+        # An exact village name outranks a longer city name with the same prefix.
+        yield from sorted(self.names.get(key, ()), key=lambda place: place.kind != 'city')
+        for cities, keys in zip((True, False), self.prefixes, strict=True):
+            for i in range(bisect_left(keys, key), len(keys)):
+                name = keys[i]
+                if not name.startswith(key):
+                    break
+                if name != key:
+                    yield from (place for place in self.names[name] if (place.kind == 'city') == cities)
+
+    def suggest(self, query, limit=8):
+        key = name_key(query)
+        results = []
+        if len(key) >= 2:
+            for place in islice(self._suggestions(key), limit):
+                parent = self.places.get(place.parent_id)
+                results.append({'id': place.id, 'name': place.name, 'kind': place.kind,
+                                'lat': place.lat, 'lon': place.lon,
+                                'province': units().get(place.province), 'county': place.county,
+                                'municipality': place.municipality, 'parent': parent.name if parent else ''})
+        return {'source': 'GUGiK PRNG', 'as_of': self.date, 'items': results}
 
     def matches(self, query, kind, city_ids=None, municipality_key=None):
         def accepted(place):
@@ -239,14 +275,17 @@ class PlaceLookup:
         return result
 
 
+@router.get('/suggest')
+def suggest_places(q: str = Query(min_length=2, max_length=120)):
+    """Offline completion. Keystrokes must never reach the live WFS service."""
+    return local_index().suggest(q)
+
+
 @router.get('/search')
 async def search_places(request: Request, q: str = Query(min_length=1, max_length=120),
                         city: str | None = Query(None, max_length=120),
                         kind: Literal['auto', 'city', 'district', 'locality', 'street', 'address'] = 'auto', refresh: bool = False,
                         municipality: str | None = Query(None, min_length=1, max_length=120)):
-    if (request.headers.get('sec-fetch-site', 'same-origin') != 'same-origin'
-            or request.headers.get('origin') not in (None, str(request.base_url).rstrip('/'))):
-        raise HTTPException(403, 'Niedozwolone pochodzenie.')
     if not q.strip() or not all(c.isprintable() for c in q + (city or '') + (municipality or '')):
         raise HTTPException(422, 'Podaj nazwę miejsca.')
     return await request.app.state.place_lookup.search(q.strip(), city, kind, refresh, municipality)

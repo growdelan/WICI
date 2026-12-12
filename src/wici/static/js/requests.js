@@ -19,7 +19,7 @@ async function readJSON(url, options, description, finish) {
     try {
       const response = await fetch(url, {...options, signal: controller.signal});
       const data = await response.json();
-      finish?.(!response.ok || data?.status === 'error' ? 'error' : data?.stale || data?.status === 'partial' ? 'partial' : 'ready');
+      finish?.(response.ok ? 'ready' : 'error', data);
       return {response, data};
     } catch (err) {
       if (options.signal?.aborted) throw err;

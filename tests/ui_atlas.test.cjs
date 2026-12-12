@@ -32,7 +32,7 @@ function harness({stacked = false} = {}) {
   const context = vm.createContext({document, window, setTimeout});
   vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/wici/static/js/atlas.js'), 'utf8'), context);
   let invalidations = 0;
-  window.WiciAtlas.setMap({invalidateSize(options) { assert.equal(options.pan, false); invalidations++; }});
+  window.WiciAtlas.setMap({invalidateSize(options) { assert.equal(options.pan, true); assert.equal(options.animate, false); invalidations++; }});
   const flush = () => { while (frames.length) frames.shift()(); };
   flush();
   return {filters, api: window.WiciAtlas, document, elements, listeners, summary, tab, record, resized, frames, flush, get invalidations() { return invalidations; }};
