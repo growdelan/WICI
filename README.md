@@ -2,7 +2,7 @@
 
 WICI to lokalna aplikacja do przeglądania oficjalnych komunikatów dotyczących Polski i dodatkowych danych na wspólnej mapie. Łączy publikacje IMGW, Regionalnego Systemu Ostrzegania (RSO), Rządowego Centrum Bezpieczeństwa (RCB) i Straży Granicznej z warstwami pogody, ruchu drogowego, pożarów, autobusów miejskich, samolotów, kolei i statków na Bałtyku.
 
-**Na początek** wybierz lupę w nagłówku albo naciśnij **⌘ K** na Macu lub **Ctrl K** w pozostałych systemach. Wpisz nazwę miejscowości, warstwy, narzędzia lub tytuł komunikatu. Podpowiedzi miejsc pochodzą z lokalnego rejestru PRNG. [Opis zmian i weryfikacji](docs/cel-wici.md)
+**Na początek w v0.42.0** wybierz lupę w nagłówku albo naciśnij **⌘ K** na Macu lub **Ctrl K** w pozostałych systemach. Wpisz nazwę miejscowości, warstwy, narzędzia lub tytuł komunikatu. Podpowiedzi miejsc pochodzą z lokalnego rejestru PRNG. [Opis zmian i weryfikacji](docs/cel-wici.md)
 
 Zakładka **Analiza** łączy katalog komunikatów, wodowskazów IMGW, stacji GIOŚ i obszarów PRG ze zsynchronizowaną mapą, tabelą, osią czasu i kartami obiektów. Obsługuje lokalną historię stacji oraz zapisane stanowiska. [Instrukcja stanowiska analitycznego](docs/analysis-workspace.md).
 
@@ -154,7 +154,7 @@ Uruchom WICI w trybie zwykłym. W górnym pasku wybierz **Asystent**, wklej kluc
 
 W panelu najpierw zobaczysz transkrypcję. Jeśli na mapie wybrano miasto, WICI podpowiada modelowi jego nazwę i nazwy dzielnic z lokalnej kopii PRNG. Następnie WICI wykonuje działania i wyświetla odpowiedź w historii rozmowy. Mikrofon wraca do nasłuchu po wyświetleniu wyniku. **Wycisz** wstrzymuje nasłuch. **Zakończ** lub zamknięcie panelu zatrzymuje rozmowę. Panel działa również w widoku lotu 3D.
 
-### Czym można sterować w v0.41.0
+### Czym można sterować w v0.42.0
 
 | Obszar | Dostępne działania |
 | --- | --- |
